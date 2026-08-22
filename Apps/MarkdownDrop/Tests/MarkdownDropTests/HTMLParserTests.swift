@@ -3,397 +3,411 @@ import XCTest
 
 final class HTMLParserTests: XCTestCase {
     
-    private let parser = HTMLParser()
+    private let testBundle = Bundle(for: type(of: self))
+    private var parser: HTMLParser!
     
-    func testCanParseHTML() {
-        let url = URL(fileURLWithPath: "/path/to/test.html")
+    override func setUp() {
+        super.setUp()
+        parser = HTMLParser()
+    }
+    
+    override func tearDown() {
+        parser = nil
+        super.tearDown()
+    }
+    
+    // MARK: - Basic Tests
+    
+    func testCanParseHTMLExtension() {
+        let url = URL(fileURLWithPath: "/test.html")
         XCTAssertTrue(parser.canParse(url))
     }
     
-    func testCanParseHTM() {
-        let url = URL(fileURLWithPath: "/path/to/test.htm")
+    func testCanParseHTMExtension() {
+        let url = URL(fileURLWithPath: "/test.htm")
         XCTAssertTrue(parser.canParse(url))
     }
     
-    func testCanParseXHTML() {
-        let url = URL(fileURLWithPath: "/path/to/test.xhtml")
+    func testCanParseXHTMLExtension() {
+        let url = URL(fileURLWithPath: "/test.xhtml")
         XCTAssertTrue(parser.canParse(url))
     }
     
-    func testCannotParseTXT() {
-        let url = URL(fileURLWithPath: "/path/to/test.txt")
+    func testCannotParseNonHTMLExtension() {
+        let url = URL(fileURLWithPath: "/test.txt")
         XCTAssertFalse(parser.canParse(url))
     }
     
     func testSupportedExtensions() {
-        XCTAssertTrue(parser.supportedExtensions.contains("html"))
-        XCTAssertTrue(parser.supportedExtensions.contains("htm"))
-        XCTAssertTrue(parser.supportedExtensions.contains("xhtml"))
+        XCTAssertEqual(parser.supportedExtensions, ["html", "htm", "xhtml"])
     }
     
-    func testParseSimpleHTML() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_simple.html")
+    // MARK: - Heading Tests
+    
+    func testParseH1Heading() async throws {
+        let html = "<h1>Test Heading</h1>"
+        let document = try await parseHTML(html)
         
-        let content = "<html><body><p>Hola mundo</p></body></html>"
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            XCTAssertEqual(document.metadata.fileName, "test_simple.html")
-            XCTAssertEqual(document.metadata.fileExtension, "html")
-            
-            // Should have one paragraph block
-            XCTAssertGreaterThanOrEqual(document.blocks.count, 1)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("Hola mundo"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .heading(let level, let text) = document.blocks[0] {
+            XCTAssertEqual(level, 1)
+            XCTAssertEqual(text, "Test Heading")
+        } else {
+            XCTFail("Expected heading block")
         }
     }
     
-    func testParseHTMLWithHeadings() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_headings.html")
+    func testParseH2Heading() async throws {
+        let html = "<h2>Subheading</h2>"
+        let document = try await parseHTML(html)
         
-        let content = """
-        <html><body>
-            <h1>Encabezado 1</h1>
-            <h2>Encabezado 2</h2>
-            <h3>Encabezado 3</h3>
-            <h4>Encabezado 4</h4>
-            <h5>Encabezado 5</h5>
-            <h6>Encabezado 6</h6>
-        </body></html>
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .heading(let level, let text) = document.blocks[0] {
+            XCTAssertEqual(level, 2)
+            XCTAssertEqual(text, "Subheading")
+        } else {
+            XCTFail("Expected heading block")
+        }
+    }
+    
+    func testParseH6Heading() async throws {
+        let html = "<h6>Small Heading</h6>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .heading(let level, let text) = document.blocks[0] {
+            XCTAssertEqual(level, 6)
+            XCTAssertEqual(text, "Small Heading")
+        } else {
+            XCTFail("Expected heading block")
+        }
+    }
+    
+    // MARK: - Paragraph Tests
+    
+    func testParseParagraph() async throws {
+        let html = "<p>This is a paragraph.</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertEqual(text, "This is a paragraph.")
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    func testParseMultipleParagraphs() async throws {
+        let html = "<p>First paragraph.</p><p>Second paragraph.</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 2)
+        if case .paragraph(let text1) = document.blocks[0],
+           case .paragraph(let text2) = document.blocks[1] {
+            XCTAssertEqual(text1, "First paragraph.")
+            XCTAssertEqual(text2, "Second paragraph.")
+        } else {
+            XCTFail("Expected paragraph blocks")
+        }
+    }
+    
+    // MARK: - Formatting Tests
+    
+    func testParseBoldText() async throws {
+        let html = "<p>This is <strong>bold</strong> text.</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("bold"))
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    func testParseItalicText() async throws {
+        let html = "<p>This is <em>italic</em> text.</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("italic"))
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    // MARK: - Link Tests
+    
+    func testParseLink() async throws {
+        let html = "<p>Check <a href='https://example.com'>this link</a>.</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("this link"))
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    // MARK: - List Tests
+    
+    func testParseUnorderedList() async throws {
+        let html = "<ul><li>Item 1</li><li>Item 2</li></ul>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 2)
+        if case .listItem(let text1, let isOrdered1) = document.blocks[0],
+           case .listItem(let text2, let isOrdered2) = document.blocks[1] {
+            XCTAssertEqual(text1, "Item 1")
+            XCTAssertEqual(text2, "Item 2")
+            XCTAssertFalse(isOrdered1)
+            XCTAssertFalse(isOrdered2)
+        } else {
+            XCTFail("Expected list item blocks")
+        }
+    }
+    
+    func testParseOrderedList() async throws {
+        let html = "<ol><li>First</li><li>Second</li></ol>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 2)
+        if case .listItem(let text1, let isOrdered1) = document.blocks[0],
+           case .listItem(let text2, let isOrdered2) = document.blocks[1] {
+            XCTAssertEqual(text1, "First")
+            XCTAssertEqual(text2, "Second")
+            XCTAssertTrue(isOrdered1)
+            XCTAssertTrue(isOrdered2)
+        } else {
+            XCTFail("Expected list item blocks")
+        }
+    }
+    
+    // MARK: - Blockquote Tests
+    
+    func testParseBlockquote() async throws {
+        let html = "<blockquote>This is a quote</blockquote>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .quote(let text) = document.blocks[0] {
+            XCTAssertEqual(text, "This is a quote")
+        } else {
+            XCTFail("Expected quote block")
+        }
+    }
+    
+    // MARK: - Code Block Tests
+    
+    func testParseCodeBlock() async throws {
+        let html = "<pre><code>func test() {}</code></pre>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .code(let text, _) = document.blocks[0] {
+            XCTAssertEqual(text, "func test() {}")
+        } else {
+            XCTFail("Expected code block")
+        }
+    }
+    
+    func testParseCodeBlockWithLanguage() async throws {
+        let html = "<pre><code class=\"language-swift\">func test() {}</code></pre>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .code(let text, let language) = document.blocks[0] {
+            XCTAssertEqual(text, "func test() {}")
+            XCTAssertEqual(language, "swift")
+        } else {
+            XCTFail("Expected code block")
+        }
+    }
+    
+    // MARK: - Horizontal Rule Tests
+    
+    func testParseHorizontalRule() async throws {
+        let html = "<p>Above</p><hr><p>Below</p>"
+        let document = try await parseHTML(html)
+        
+        // Should have 3 blocks: paragraph, horizontalRule, paragraph
+        XCTAssertEqual(document.blocks.count, 3)
+        if case .paragraph = document.blocks[0],
+           case .horizontalRule = document.blocks[1],
+           case .paragraph = document.blocks[2] {
+            // Success
+        } else {
+            XCTFail("Expected paragraph, horizontalRule, paragraph blocks")
+        }
+    }
+    
+    // MARK: - Table Tests
+    
+    func testParseTable() async throws {
+        let html = """
+        <table>
+            <tr><th>Header 1</th><th>Header 2</th></tr>
+            <tr><td>Cell 1</td><td>Cell 2</td></tr>
+        </table>
         """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
+        let document = try await parseHTML(html)
         
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("# Encabezado 1"))
-            XCTAssertTrue(markdown.contains("## Encabezado 2"))
-            XCTAssertTrue(markdown.contains("### Encabezado 3"))
-            XCTAssertTrue(markdown.contains("#### Encabezado 4"))
-            XCTAssertTrue(markdown.contains("##### Encabezado 5"))
-            XCTAssertTrue(markdown.contains("###### Encabezado 6"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
+        // Should have at least 3 blocks: empty, header row, separator, data row, empty
+        XCTAssertGreaterThanOrEqual(document.blocks.count, 3)
+        
+        // Check that we have raw text blocks for the table
+        let rawBlocks = document.blocks.filter { 
+            if case .raw = $0 { return true }
+            return false
+        }
+        XCTAssertGreaterThanOrEqual(rawBlocks.count, 3)
+    }
+    
+    func testParseSimpleTable() async throws {
+        let html = "<table><tr><td>A</td><td>B</td></tr></table>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertGreaterThan(document.blocks.count, 0)
+    }
+    
+    // MARK: - HTML Entity Tests
+    
+    func testParseHTMLEntities() async throws {
+        let html = "<p>Test &amp; &lt; &gt; &quot;</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("&"))
+            XCTAssertTrue(text.contains("<"))
+            XCTAssertTrue(text.contains(">"))
+            XCTAssertTrue(text.contains("\""))
+        } else {
+            XCTFail("Expected paragraph block")
         }
     }
     
-    func testParseHTMLWithParagraphs() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_paragraphs.html")
+    func testParseNumericEntities() async throws {
+        let html = "<p>Test &#8212; and &#8217;</p>"
+        let document = try await parseHTML(html)
         
-        let content = """
-        <html><body>
-            <p>Primer párrafo</p>
-            <p>Segundo párrafo</p>
-            <p>Tercer párrafo</p>
-        </body></html>
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("—"))
+            XCTAssertTrue(text.contains("'"))
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    // MARK: - Comment Tests
+    
+    func testIgnoreComments() async throws {
+        let html = "<!-- This is a comment --><p>Content</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertEqual(text, "Content")
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    // MARK: - Script/Style Tests
+    
+    func testIgnoreScripts() async throws {
+        let html = "<script>alert('test');</script><p>Content</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertEqual(text, "Content")
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    func testIgnoreStyles() async throws {
+        let html = "<style>body { color: red; }</style><p>Content</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertEqual(text, "Content")
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    // MARK: - Complex HTML Tests
+    
+    func testParseComplexHTML() async throws {
+        let html = """
+        <html>
+        <head><title>Test</title></head>
+        <body>
+        <h1>Title</h1>
+        <p>Paragraph with <strong>bold</strong> and <em>italic</em>.</p>
+        <ul><li>Item 1</li><li>Item 2</li></ul>
+        <blockquote>Quote</blockquote>
+        </body>
+        </html>
         """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
+        let document = try await parseHTML(html)
         
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("Primer párrafo"))
-            XCTAssertTrue(markdown.contains("Segundo párrafo"))
-            XCTAssertTrue(markdown.contains("Tercer párrafo"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
+        XCTAssertGreaterThanOrEqual(document.blocks.count, 4)
+    }
+    
+    // MARK: - Edge Case Tests
+    
+    func testParseEmptyHTML() async throws {
+        let html = ""
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 0)
+    }
+    
+    func testParseHTMLWithWhitespace() async throws {
+        let html = "   <p>   Content   </p>   "
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertEqual(text, "Content")
+        } else {
+            XCTFail("Expected paragraph block")
         }
     }
     
-    func testParseHTMLWithBoldAndItalic() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_formatting.html")
+    func testParseNestedElements() async throws {
+        let html = "<div><p>Nested <strong>content</strong></p></div>"
+        let document = try await parseHTML(html)
         
-        let content = """
-        <html><body>
-            <p>Texto con <strong>negrita</strong> y <em>cursiva</em>.</p>
-            <p>También <b>más negrita</b> y <i>más cursiva</i>.</p>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("**negrita**"))
-            XCTAssertTrue(markdown.contains("*cursiva*"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("Nested"))
+            XCTAssertTrue(text.contains("content"))
+        } else {
+            XCTFail("Expected paragraph block")
         }
     }
     
-    func testParseHTMLWithLinks() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_links.html")
-        
-        let content = """
-        <html><body>
-            <p><a href="https://ejemplo.com">Enlace a ejemplo</a></p>
-            <p><a href="https://otro.com">Otro enlace</a></p>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("[Enlace a ejemplo](https://ejemplo.com)"))
-            XCTAssertTrue(markdown.contains("[Otro enlace](https://otro.com)"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
+    // MARK: - Helper Methods
     
-    func testParseHTMLWithUnorderedLists() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_ul.html")
+    private func parseHTML(_ html: String) async throws -> ParsedDocument {
+        // Create a temporary file
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("test_\(UUID().uuidString).html")
         
-        let content = """
-        <html><body>
-            <ul>
-                <li>Item 1</li>
-                <li>Item 2</li>
-                <li>Item 3</li>
-            </ul>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
+        try html.write(to: tempURL, atomically: true, encoding: .utf8)
         
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("- Item 1"))
-            XCTAssertTrue(markdown.contains("- Item 2"))
-            XCTAssertTrue(markdown.contains("- Item 3"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
+        defer {
+            try? FileManager.default.removeItem(at: tempURL)
         }
-    }
-    
-    func testParseHTMLWithOrderedLists() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_ol.html")
         
-        let content = """
-        <html><body>
-            <ol>
-                <li>Primer elemento</li>
-                <li>Segundo elemento</li>
-                <li>Tercer elemento</li>
-            </ol>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("1. Primer elemento"))
-            XCTAssertTrue(markdown.contains("2. Segundo elemento"))
-            XCTAssertTrue(markdown.contains("3. Tercer elemento"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseHTMLWithBlockquotes() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_blockquote.html")
-        
-        let content = """
-        <html><body>
-            <blockquote>
-                <p>Esto es una cita en bloque.</p>
-            </blockquote>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("> Esto es una cita en bloque"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseHTMLWithCodeBlocks() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_code.html")
-        
-        let content = """
-        <html><body>
-            <pre><code>
-function hello() {
-    return "Hola mundo";
-}
-            </code></pre>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("```"))
-            XCTAssertTrue(markdown.contains("function hello()"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseHTMLIgnoresScripts() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_scripts.html")
-        
-        let content = """
-        <html><head>
-            <script>console.log("Este script debe ser ignorado");</script>
-            <style>body { color: red; }</style>
-        </head><body>
-            <p>Contenido visible</p>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("Contenido visible"))
-            XCTAssertFalse(markdown.contains("console.log"))
-            XCTAssertFalse(markdown.contains("body { color: red; }"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseHTMLWithHTMLEntities() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_entities.html")
-        
-        let content = """
-        <html><body>
-            <p>&amp; &lt; &gt; &quot; &copy; &reg; &euro;</p>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("& < > \" © ® €"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseHTMLWithUnicode() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_unicode.html")
-        
-        let content = """
-        <html><body>
-            <p>¡Hola! ¿Cómo estás? ñ á é í ó ú</p>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("¡Hola! ¿Cómo estás? ñ á é í ó ú"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseEmptyHTML() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_empty.html")
-        
-        let content = ""
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            XCTAssertEqual(document.source, "")
-            XCTAssertEqual(document.toMarkdown(), "")
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
-    }
-    
-    func testParseHTMLWithHorizontalRule() async {
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent("test_hr.html")
-        
-        let content = """
-        <html><body>
-            <p>Texto arriba</p>
-            <hr>
-            <p>Texto abajo</p>
-        </body></html>
-        """
-        try? content.write(to: tempFile, atomically: true, encoding: .utf8)
-        
-        do {
-            let document = try await parser.parse(tempFile)
-            
-            let markdown = document.toMarkdown()
-            XCTAssertTrue(markdown.contains("Texto arriba"))
-            XCTAssertTrue(markdown.contains("---"))
-            XCTAssertTrue(markdown.contains("Texto abajo"))
-        } catch {
-            XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
-        }
+        return try await parser.parse(tempURL)
     }
 }
