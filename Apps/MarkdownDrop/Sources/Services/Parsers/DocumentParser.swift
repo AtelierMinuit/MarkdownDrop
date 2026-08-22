@@ -33,6 +33,11 @@ final class ParserRegistry {
         #endif
         
         registerParser(DOCXParser())
+        
+        // Register image parser for OCR
+        #if canImport(Vision) && canImport(AppKit)
+        registerParser(ImageParser())
+        #endif
     }
     
     func registerParser(_ parser: DocumentParser) {
@@ -57,5 +62,18 @@ final class ParserRegistry {
     /// Get all supported UTTypes
     var allSupportedUTTypes: [UTType] {
         parsers.flatMap { $0.supportedUTTypes }
+    }
+    
+    /// Get parsers for specific file types
+    var textParsers: [DocumentParser] {
+        parsers.filter { parser in
+            parser.supportedExtensions.contains(where: { ["txt", "html", "pdf", "docx"].contains($0) })
+        }
+    }
+    
+    var imageParsers: [DocumentParser] {
+        parsers.filter { parser in
+            parser.supportedExtensions.contains(where: { ["png", "jpg", "jpeg", "heic", "heif", "tiff", "bmp", "gif"].contains($0) })
+        }
     }
 }

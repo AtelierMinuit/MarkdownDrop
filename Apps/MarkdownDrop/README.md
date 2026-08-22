@@ -6,17 +6,18 @@
 
 ## Estado actual
 
-✅ **Versión 1.1 - Soporte para PDF y DOCX**
+✅ **Versión 1.2 - Soporte para OCR**
 
 Esta versión implementa:
 - Arrastre y suelta de archivos desde Finder
 - Reconocimiento de archivos compatibles
-- Conversión de `.txt`, `.html`, `.pdf` y `.docx` a Markdown
+- Conversión de `.txt`, `.html`, `.pdf`, `.docx` y **imágenes** a Markdown
 - Visualización del resultado
 - Copiar Markdown al portapapeles
 - Guardado seguro como archivo `.md`
 - Preservación del archivo original
 - Procesamiento asíncrono con Swift Concurrency
+- **OCR (Reconocimiento Óptico de Carácteres) usando Vision framework**
 
 ## Requisitos
 
@@ -40,7 +41,8 @@ MarkdownDrop/
 │       │   ├── TXTParser.swift
 │       │   ├── HTMLParser.swift
 │       │   ├── PDFParser.swift
-│       │   └── DOCXParser.swift
+│       │   ├── DOCXParser.swift
+│       │   └── ImageParser.swift  # OCR
 │       └── Export/       # Exportación a archivos
 ├── Tests/               # Pruebas unitarias
 │   ├── TestFixtures/    # Archivos de prueba
@@ -55,6 +57,7 @@ MarkdownDrop/
 - **`HTMLParser`**: Parser para archivos HTML
 - **`PDFParser`**: Parser para archivos PDF usando PDFKit
 - **`DOCXParser`**: Parser para archivos DOCX (Office Open XML)
+- **`ImageParser`**: Parser para imágenes con OCR usando Vision framework
 - **`MarkdownExporter`**: Maneja la exportación a archivos Markdown
 - **`DocumentViewModel`**: Gestiona el estado y la lógica de la aplicación
 - **`ContentView`**: Interfaz principal de SwiftUI
@@ -67,12 +70,14 @@ MarkdownDrop/
 - ✅ **HTML** - Archivos HTML (con soporte para encabezados, párrafos, listas, enlaces, etc.)
 - ✅ **PDF** - Archivos PDF (extracción de texto usando PDFKit)
 - ✅ **DOCX** - Archivos Word (Office Open XML)
+- ✅ **Imágenes** - PNG, JPG, JPEG, HEIC, HEIF, TIFF, BMP, GIF (con OCR usando Vision)
 
 ### Próximamente:
 
-- 🔜 OCR (reconocimiento de texto en imágenes)
-- 🔜 Mejoras en la conversión PDF (detección de estructura)
+- 🔜 Mejoras en la conversión PDF (detección de estructura avanzada)
 - 🔜 Soporte para tablas en DOCX
+- 🔜 Procesamiento por lotes
+- 🔜 Configuración de opciones de conversión
 - 🔜 Integración con Mistral API para mejora de texto
 
 ## Cómo ejecutar/compilar
@@ -119,6 +124,23 @@ MarkdownDrop/
 3. Los archivos compatibles se procesarán automáticamente
 4. Selecciona un archivo para ver el resultado en Markdown
 
+### OCR (Reconocimiento de Texto en Imágenes)
+
+Markdown Drop puede extraer texto de imágenes usando el **Vision framework** de Apple:
+
+- Arrastra imágenes (PNG, JPG, HEIC, etc.) a la ventana
+- El texto se reconocerá automáticamente
+- El resultado se convertirá a Markdown
+- Funciona completamente **offline** en tu dispositivo
+
+**Idiomas soportados para OCR:**
+- Inglés (en)
+- Español (es)
+- Francés (fr)
+- Alemán (de)
+- Italiano (it)
+- Portugués (pt)
+
 ### Menú de acciones
 
 - **Copiar**: Copia el Markdown del archivo seleccionado al portapapeles
@@ -128,7 +150,7 @@ MarkdownDrop/
 ### Estados de los archivos
 
 - **Pendiente**: El archivo está en cola para ser procesado
-- **Procesando**: El archivo se está convirtiendo
+- **Procesando**: El archivo se está convirtiendo (OCR puede tardar unos segundos)
 - **Convertido**: El archivo ha sido convertido exitosamente
 - **No compatible**: El formato del archivo no está soportado
 - **Error**: Ocurrió un error al procesar el archivo
@@ -144,28 +166,31 @@ Markdown Drop respeta tu privacidad:
 - ✅ **Todos los archivos se procesan localmente**
 - ✅ **Los archivos originales nunca se modifican**
 - ✅ **El contenido convertido solo se guarda donde tú lo indiques**
+- ✅ **OCR se ejecuta completamente en tu dispositivo**
 
 ## Limitaciones actuales
 
 1. **PDF**: La extracción de estructura (encabezados, listas) es limitada
 2. **DOCX**: No soporta tablas ni imágenes
-3. **HTML**: La conversión es básica y puede no manejar casos complejos
-4. **Sin configuración**: No hay opciones de configuración disponibles
-5. **Interfaz sencilla**: La interfaz es funcional pero básica
+3. **OCR**: Requiere macOS 10.15+ para Vision framework
+4. **OCR**: La precisión depende de la calidad de la imagen
+5. **OCR**: Idiomas limitados (se pueden añadir más)
+6. **Sin configuración**: No hay opciones de configuración disponibles
+7. **Interfaz sencilla**: La interfaz es funcional pero básica
 
 ## Siguientes etapas
 
-### Versión 1.2
+### Versión 1.3
 - [ ] Mejoras en la conversión PDF (detección de estructura avanzada)
 - [ ] Soporte para tablas en DOCX
-- [ ] Soporte para OCR (reconocimiento de texto en imágenes)
+- [ ] Procesamiento por lotes
 - [ ] Configuración de opciones de conversión
 
-### Versión 1.3
+### Versión 1.4
 - [ ] Integración con Mistral API para mejora de texto
-- [ ] Procesamiento por lotes
+- [ ] OCR avanzado con preprocesamiento de imágenes
+- [ ] Soporte para más idiomas en OCR
 - [ ] Exportación masiva
-- [ ] Vista previa de renderizado Markdown
 
 ### Versión 2.0
 - [ ] Extensión de Finder
@@ -184,3 +209,11 @@ Este proyecto forma parte del repositorio [aplicaciones-macos-automatizacion](ht
 ---
 
 Desarrollado con Swift, SwiftUI y APIs nativas de Apple para macOS.
+
+**Technologías usadas:**
+- Swift 5.9+
+- SwiftUI
+- PDFKit
+- Vision framework (OCR)
+- UniformTypeIdentifiers
+- Swift Concurrency (async/await)
