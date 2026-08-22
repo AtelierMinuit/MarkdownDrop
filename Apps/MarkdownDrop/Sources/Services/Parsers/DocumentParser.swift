@@ -26,6 +26,13 @@ final class ParserRegistry {
         // Register built-in parsers
         registerParser(TXTParser())
         registerParser(HTMLParser())
+        
+        // Register additional parsers
+        #if canImport(PDFKit)
+        registerParser(PDFParser())
+        #endif
+        
+        registerParser(DOCXParser())
     }
     
     func registerParser(_ parser: DocumentParser) {

@@ -6,16 +6,17 @@
 
 ## Estado actual
 
-✅ **MVP Inicial Completado**
+✅ **Versión 1.1 - Soporte para PDF y DOCX**
 
-Esta versión implementa las funcionalidades básicas del MVP:
+Esta versión implementa:
 - Arrastre y suelta de archivos desde Finder
 - Reconocimiento de archivos compatibles
-- Conversión de `.txt` y `.html` a Markdown
+- Conversión de `.txt`, `.html`, `.pdf` y `.docx` a Markdown
 - Visualización del resultado
 - Copiar Markdown al portapapeles
 - Guardado seguro como archivo `.md`
 - Preservación del archivo original
+- Procesamiento asíncrono con Swift Concurrency
 
 ## Requisitos
 
@@ -36,6 +37,10 @@ MarkdownDrop/
 │   ├── Views/            # Interfaz de usuario (SwiftUI)
 │   └── Services/         # Servicios (Parsers, Exportación)
 │       ├── Parsers/      # Implementaciones de parsers
+│       │   ├── TXTParser.swift
+│       │   ├── HTMLParser.swift
+│       │   ├── PDFParser.swift
+│       │   └── DOCXParser.swift
 │       └── Export/       # Exportación a archivos
 ├── Tests/               # Pruebas unitarias
 │   ├── TestFixtures/    # Archivos de prueba
@@ -48,6 +53,8 @@ MarkdownDrop/
 - **`DocumentParser`**: Protocolo para implementar parsers de diferentes formatos
 - **`TXTParser`**: Parser para archivos de texto plano
 - **`HTMLParser`**: Parser para archivos HTML
+- **`PDFParser`**: Parser para archivos PDF usando PDFKit
+- **`DOCXParser`**: Parser para archivos DOCX (Office Open XML)
 - **`MarkdownExporter`**: Maneja la exportación a archivos Markdown
 - **`DocumentViewModel`**: Gestiona el estado y la lógica de la aplicación
 - **`ContentView`**: Interfaz principal de SwiftUI
@@ -58,12 +65,15 @@ MarkdownDrop/
 
 - ✅ **TXT** - Archivos de texto plano
 - ✅ **HTML** - Archivos HTML (con soporte para encabezados, párrafos, listas, enlaces, etc.)
+- ✅ **PDF** - Archivos PDF (extracción de texto usando PDFKit)
+- ✅ **DOCX** - Archivos Word (Office Open XML)
 
 ### Próximamente:
 
-- 🔜 PDF
-- 🔜 DOCX
-- 🔜 OCR
+- 🔜 OCR (reconocimiento de texto en imágenes)
+- 🔜 Mejoras en la conversión PDF (detección de estructura)
+- 🔜 Soporte para tablas en DOCX
+- 🔜 Integración con Mistral API para mejora de texto
 
 ## Cómo ejecutar/compilar
 
@@ -137,25 +147,25 @@ Markdown Drop respeta tu privacidad:
 
 ## Limitaciones actuales
 
-1. **Formatos limitados**: Actualmente solo soporta TXT y HTML
-2. **Conversión básica**: La conversión HTML a Markdown es básica y puede no manejar casos complejos
-3. **Sin configuración**: No hay opciones de configuración disponibles
-4. **Sin procesamiento por lotes**: Los archivos se procesan individualmente
+1. **PDF**: La extracción de estructura (encabezados, listas) es limitada
+2. **DOCX**: No soporta tablas ni imágenes
+3. **HTML**: La conversión es básica y puede no manejar casos complejos
+4. **Sin configuración**: No hay opciones de configuración disponibles
 5. **Interfaz sencilla**: La interfaz es funcional pero básica
 
 ## Siguientes etapas
 
-### Versión 1.1
-- [ ] Soporte para PDF
-- [ ] Soporte para DOCX
-- [ ] Mejoras en la conversión HTML
+### Versión 1.2
+- [ ] Mejoras en la conversión PDF (detección de estructura avanzada)
+- [ ] Soporte para tablas en DOCX
+- [ ] Soporte para OCR (reconocimiento de texto en imágenes)
 - [ ] Configuración de opciones de conversión
 
-### Versión 1.2
-- [ ] Soporte para OCR (reconocimiento de texto en imágenes)
+### Versión 1.3
 - [ ] Integración con Mistral API para mejora de texto
 - [ ] Procesamiento por lotes
 - [ ] Exportación masiva
+- [ ] Vista previa de renderizado Markdown
 
 ### Versión 2.0
 - [ ] Extensión de Finder
