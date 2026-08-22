@@ -153,10 +153,15 @@ final class DocumentViewModel: ObservableObject {
     func saveAllToFile(in directory: URL) async throws -> [URL] {
         let documents = convertedDocuments
         
-        return try await markdownExporter.exportMultiple(documents, to: directory)
+        return try await markdownExporter.exportAllToDirectory(documents, to: directory)
     }
     
     /// Export all documents to a single Markdown file
+    func saveAllToSingleFile(in directory: URL, fileName: String = "all_documents.md") async throws -> URL {
+        return try await exportAllToSingleFile(in: directory, fileName: fileName)
+    }
+    
+    /// Export all documents to a single file
     func exportAllToSingleFile(in directory: URL, fileName: String) async throws -> URL {
         let combinedMarkdown = allMarkdown
         let outputURL = directory.appendingPathComponent(fileName)
@@ -175,6 +180,31 @@ final class DocumentViewModel: ObservableObject {
         )
         
         return try await markdownExporter.export(document, to: outputURL)
+    }
+    
+    /// Select a directory for saving all files
+    func selectOutputDirectory() async -> URL? {
+        #if os(macOS)
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                let openPanel = NSOpenPanel()
+                openPanel.title = "Seleccionar carpeta de destino"
+                openPanel.showsResizeIndicator = true
+                openPanel.showsHiddenFiles = false
+                openPanel.canChooseDirectories = true
+                openPanel.canChooseFiles = false
+                openPanel.allowsMultipleSelection = false
+                
+                if openPanel.runModal() == .OK, let url = openPanel.url {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+        #else
+        return nil
+        #endif
     }
     
     /// Check if a URL can be parsed

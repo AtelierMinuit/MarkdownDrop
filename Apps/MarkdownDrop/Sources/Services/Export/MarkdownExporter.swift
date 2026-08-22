@@ -30,22 +30,79 @@ final class MarkdownExporter {
     /// - Parameters:
     ///   - documents: Array of parsed documents
     ///   - destinationDirectory: The directory where to save the files
+    ///   - fileNameGenerator: Closure to generate output file names
     /// - Returns: Array of exported URLs
     /// - Throws: ExportError
-    func exportMultiple(_ documents: [ParsedDocument], to destinationDirectory: URL) async throws -> [URL] {
+    func exportMultiple(_ documents: [ParsedDocument], to destinationDirectory: URL, 
+                       fileNameGenerator: ((ParsedDocument, Int) -> String)? = nil) async throws -> [URL] {
         var exportedURLs: [URL] = []
         
-        for document in documents {
-            let fileName = document.metadata.fileName
-            let extensionRange = fileName.range(of: ".\(document.metadata.fileExtension)", options: .backwards)
-            let baseName = extensionRange != nil ? String(fileName[..<extensionRange!.lowerBound]) : fileName
-            let destinationURL = destinationDirectory.appendingPathComponent("\\(baseName).md")
+        for (index, document) in documents.enumerated() {
+            let fileName: String
+            if let generator = fileNameGenerator {
+                fileName = generator(document, index)
+            } else {
+                let baseName = document.metadata.fileName
+                let extensionRange = baseName.range(of: ".\\(document.metadata.fileExtension)", options: .backwards)
+                let base = extensionRange != nil ? String(baseName[..<extensionRange!.lowerBound]) : baseName
+                fileName = "\\(base).md"
+            }
+            
+            let destinationURL = destinationDirectory.appendingPathComponent(fileName)
             
             let exportedURL = try await export(document, to: destinationURL)
             exportedURLs.append(exportedURL)
         }
         
         return exportedURLs
+    }
+    
+    /// Export all documents to individual files in a directory
+    /// - Parameters:
+    ///   - documents: Array of parsed documents
+    ///   - destinationDirectory: The directory where to save the files
+    ///   - useOriginalNames: Whether to use original file names
+    /// - Returns: Array of exported URLs
+    /// - Throws: ExportError
+    func exportAllToDirectory(_ documents: [ParsedDocument], to destinationDirectory: URL, 
+                              useOriginalNames: Bool = true) async throws -> [URL] {
+        
+        if useOriginalNames {
+            return try await exportMultiple(documents, to: destinationDirectory)
+        } else {
+            // Generate sequential names
+            return try await exportMultiple(documents, to: destinationDirectory) { document, index in
+                return "document_\(index + 1).md"
+            }
+        }
+    }
+    
+    /// Export all documents to a single combined Markdown file
+    /// - Parameters:
+    ///   - documents: Array of parsed documents
+    ///   - destinationURL: The URL where to save the combined file
+    ///   - separator: Separator between documents
+    /// - Returns: The exported URL
+    /// - Throws: ExportError
+    func exportCombined(_ documents: [ParsedDocument], to destinationURL: URL, 
+                        separator: String = "\n\n---\n\n") async throws -> URL {
+        
+        let combinedMarkdown = documents.map { $0.toMarkdown() }.joined(separator: separator)
+        
+        let combinedDocument = ParsedDocument(
+            source: combinedMarkdown,
+            metadata: DocumentMetadata(
+                fileName: destinationURL.lastPathComponent,
+                fileExtension: "md",
+                originalURL: nil,
+                encoding: "UTF-8",
+                characterCount: combinedMarkdown.count,
+                lineCount: combinedMarkdown.components(separatedBy: .newlines).count
+            ),
+            blocks: []
+        )
+        
+        return try await export(combinedDocument, to: destinationURL)
     }
     
     /// Generate a safe output URL for a source file
@@ -55,7 +112,7 @@ final class MarkdownExporter {
     /// - Returns: A URL for the output file
     func generateOutputURL(for sourceURL: URL, in destinationDirectory: URL) -> URL {
         let fileName = sourceURL.lastPathComponent
-        let extensionRange = fileName.range(of: ".\(sourceURL.pathExtension)", options: .backwards)
+        let extensionRange = fileName.range(of: ".\\(sourceURL.pathExtension)", options: .backwards)
         let baseName = extensionRange != nil ? String(fileName[..<extensionRange!.lowerBound]) : fileName
         return destinationDirectory.appendingPathComponent("\\(baseName).md")
     }
