@@ -8,10 +8,29 @@ final class DocumentViewModel: ObservableObject {
     @Published var fileItems: [FileItem] = []
     @Published var selectedFileItem: FileItem?
     @Published var isProcessing = false
+    @Published var isBatchProcessing = false
+    @Published var batchProgress: Double = 0.0
+    @Published var batchProcessedCount: Int = 0
+    @Published var batchTotalCount: Int = 0
     @Published var errorMessage: String?
     
     private let parserRegistry = ParserRegistry.shared
     private let markdownExporter = MarkdownExporter()
+    private var batchProcessingTask: Task<Void, Never>?
+    
+    /// Cancel batch processing
+    func cancelBatchProcessing() {
+        batchProcessingTask?.cancel()
+        batchProcessingTask = nil
+        isBatchProcessing = false
+        batchProgress = 0.0
+        batchProcessedCount = 0
+        batchTotalCount = 0
+    }
+    
+    deinit {
+        cancelBatchProcessing()
+    }
     
     /// Add files from URLs
     func addFiles(from urls: [URL]) {
@@ -34,6 +53,37 @@ final class DocumentViewModel: ObservableObject {
         }
     }
     
+    /// Process all files in batch mode with progress tracking
+    func processAllFilesInBatch() {
+        // Cancel any existing batch processing
+        cancelBatchProcessing()
+        
+        // Get pending files
+        let pendingItems = fileItems.filter { 
+            if case .pending = $0.state { return true }
+            return false
+        }
+        
+        guard !pendingItems.isEmpty else { return }
+        
+        // Set up batch state
+        isBatchProcessing = true
+        batchTotalCount = pendingItems.count
+        batchProcessedCount = 0
+        batchProgress = 0.0
+        
+        // Start batch processing
+        batchProcessingTask = Task {
+            await processFileItemsInBatch(pendingItems)
+            
+            // Clean up
+            await MainActor.run {
+                isBatchProcessing = false
+                batchProcessingTask = nil
+            }
+        }
+    }
+    
     /// Get the Markdown content for the selected file
     var selectedMarkdown: String? {
         guard let selectedFileItem = selectedFileItem else { return nil }
@@ -44,6 +94,23 @@ final class DocumentViewModel: ObservableObject {
         default:
             return nil
         }
+    }
+    
+    /// Get all converted documents
+    var convertedDocuments: [ParsedDocument] {
+        return fileItems.compactMap { fileItem in
+            switch fileItem.state {
+            case .converted(let document):
+                return document
+            default:
+                return nil
+            }
+        }
+    }
+    
+    /// Get all Markdown content as a single string
+    var allMarkdown: String {
+        return convertedDocuments.map { $0.toMarkdown() }.joined(separator: "\n\n---\n\n")
     }
     
     /// Copy selected Markdown to clipboard
@@ -82,18 +149,32 @@ final class DocumentViewModel: ObservableObject {
         }
     }
     
-    /// Save all documents to files
+    /// Save all documents to files in a specified directory
     func saveAllToFile(in directory: URL) async throws -> [URL] {
-        let documents = fileItems.compactMap { fileItem -> ParsedDocument? in
-            switch fileItem.state {
-            case .converted(let document):
-                return document
-            default:
-                return nil
-            }
-        }
+        let documents = convertedDocuments
         
         return try await markdownExporter.exportMultiple(documents, to: directory)
+    }
+    
+    /// Export all documents to a single Markdown file
+    func exportAllToSingleFile(in directory: URL, fileName: String) async throws -> URL {
+        let combinedMarkdown = allMarkdown
+        let outputURL = directory.appendingPathComponent(fileName)
+        
+        let document = ParsedDocument(
+            source: combinedMarkdown,
+            metadata: DocumentMetadata(
+                fileName: fileName,
+                fileExtension: "md",
+                originalURL: nil,
+                encoding: "UTF-8",
+                characterCount: combinedMarkdown.count,
+                lineCount: combinedMarkdown.components(separatedBy: .newlines).count
+            ),
+            blocks: []
+        )
+        
+        return try await markdownExporter.export(document, to: outputURL)
     }
     
     /// Check if a URL can be parsed
@@ -158,18 +239,70 @@ final class DocumentViewModel: ObservableObject {
         await processFileItems(pendingItems)
     }
     
+    private func processFileItemsInBatch(_ items: [FileItem]) async {
+        await MainActor.run {
+            isBatchProcessing = true
+            batchTotalCount = items.count
+            batchProcessedCount = 0
+            batchProgress = 0.0
+        }
+        
+        // Process files sequentially with progress updates
+        for (index, fileItem) in items.enumerated() {
+            // Check if cancelled
+            if Task.isCancelled {
+                await MainActor.run {
+                    isBatchProcessing = false
+                }
+                return
+            }
+            
+            // Process the file
+            await processFileItem(fileItem)
+            
+            // Update progress
+            await MainActor.run {
+                batchProcessedCount = index + 1
+                batchProgress = Double(index + 1) / Double(items.count)
+            }
+        }
+        
+        await MainActor.run {
+            isBatchProcessing = false
+        }
+    }
+    
     private func processFileItems(_ items: [FileItem]) async {
         await MainActor.run {
             isProcessing = true
         }
         
         // Process files concurrently but with controlled concurrency
-        let tasks = items.map { fileItem -> Task<Void, Never> in
-            Task {
+        // Limit to 4 concurrent operations to avoid overwhelming the system
+        let concurrencyLimit = 4
+        var tasks: [Task<Void, Never>] = []
+        
+        for fileItem in items {
+            // If we have too many tasks running, wait for one to complete
+            if tasks.count >= concurrencyLimit {
+                let completedTask = await withTaskGroup(of: Void.self) { group in
+                    for task in tasks {
+                        group.addTask {
+                            await task.value
+                        }
+                    }
+                }
+                tasks.removeAll { $0.isCancelled }
+            }
+            
+            // Start new task
+            let task = Task {
                 await processFileItem(fileItem)
             }
+            tasks.append(task)
         }
         
+        // Wait for all remaining tasks
         await withTaskGroup(of: Void.self) { group in
             for task in tasks {
                 group.addTask {

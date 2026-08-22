@@ -5,6 +5,8 @@ struct ContentView: View {
     @StateObject private var viewModel = DocumentViewModel()
     @State private var showFileImporter = false
     @State private var showSavePanel = false
+    @State private var showExportAllPanel = false
+    @State private var showSaveAllPanel = false
     @State private var saveURL: URL?
     
     var body: some View {
@@ -16,6 +18,15 @@ struct ContentView: View {
                     .padding(.vertical, 12)
                     .background(Color(.windowBackgroundColor))
                     .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+                
+                // Batch progress bar (if processing)
+                if viewModel.isBatchProcessing {
+                    batchProgressView
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color(.controlBackgroundColor))
+                        .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+                }
                 
                 // Main content area
                 if viewModel.fileItems.isEmpty {
@@ -59,6 +70,22 @@ struct ContentView: View {
             ) { result in
                 handleFileExport(result: result)
             }
+            .fileExporter(
+                isPresented: $showExportAllPanel,
+                document: SaveDocument(text: viewModel.allMarkdown),
+                contentType: .markdown,
+                defaultFilename: "all_documents.md"
+            ) { result in
+                handleExportAll(result: result)
+            }
+            .fileExporter(
+                isPresented: $showSaveAllPanel,
+                document: SaveDocument(text: viewModel.allMarkdown),
+                contentType: .markdown,
+                defaultFilename: "all_documents.md"
+            ) { result in
+                handleSaveAll(result: result)
+            }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 handleDrop(providers: providers)
             }
@@ -81,7 +108,7 @@ struct ContentView: View {
             Spacer()
             
             HStack(spacing: 8) {
-                if viewModel.isProcessing {
+                if viewModel.isProcessing || viewModel.isBatchProcessing {
                     ProgressView()
                         .controlSize(.small)
                 }
@@ -100,8 +127,56 @@ struct ContentView: View {
                         if case .converted = $0.state { return true }
                         return false
                     }.isEmpty)
+                    
+                    if viewModel.isBatchProcessing {
+                        Button(action: viewModel.cancelBatchProcessing) {
+                            Image(systemName: "xmark.circle")
+                            Text("Cancelar")
+                        }
+                    } else {
+                        Button(action: viewModel.processAllFilesInBatch) {
+                            Image(systemName: "play.circle")
+                            Text("Procesar todo")
+                        }
+                        .disabled(viewModel.fileItems.filter { 
+                            if case .pending = $0.state { return true }
+                            return false
+                        }.isEmpty)
+                        
+                        Menu {
+                            Button(action: { showExportAllPanel = true }) {
+                                Label("Exportar todo a un archivo", systemImage: "doc")
+                            }
+                            
+                            Button(action: { showSaveAllPanel = true }) {
+                                Label("Guardar todo en carpeta", systemImage: "folder")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .menuStyle(.borderlessButton)
+                    }
                 }
             }
+        }
+    }
+    
+    private var batchProgressView: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Procesando \(viewModel.batchProcessedCount)/\(viewModel.batchTotalCount) archivos")
+                    .font(.caption)
+                
+                Spacer()
+                
+                Text("(\(Int(viewModel.batchProgress * 100))%)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            
+            ProgressView(value: viewModel.batchProgress)
+                .progressViewStyle(.linear)
+                .controlSize(.small)
         }
     }
     
@@ -117,7 +192,7 @@ struct ContentView: View {
                 Text("Arrastra documentos aquí")
                     .font(.title2)
                 
-                Text("Soportado: TXT, HTML")
+                Text("Soportado: TXT, HTML, PDF, DOCX, Imágenes")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -146,6 +221,26 @@ struct ContentView: View {
                     Image(systemName: "trash")
                 }
                 .disabled(viewModel.fileItems.isEmpty)
+            }
+        }
+        .contextMenu {
+            Button(action: viewModel.clearAllFiles) {
+                Label("Limpiar todo", systemImage: "trash")
+            }
+            .disabled(viewModel.fileItems.isEmpty)
+            
+            if viewModel.isBatchProcessing {
+                Button(action: viewModel.cancelBatchProcessing) {
+                    Label("Cancelar procesamiento", systemImage: "xmark.circle")
+                }
+            } else {
+                Button(action: viewModel.processAllFilesInBatch) {
+                    Label("Procesar todo", systemImage: "play.circle")
+                }
+                .disabled(viewModel.fileItems.filter { 
+                    if case .pending = $0.state { return true }
+                    return false
+                }.isEmpty)
             }
         }
     }
@@ -230,6 +325,24 @@ struct ContentView: View {
             viewModel.errorMessage = error.localizedDescription
         }
     }
+    
+    private func handleExportAll(result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            print("All documents exported to: \(url.path)")
+        case .failure(let error):
+            viewModel.errorMessage = error.localizedDescription
+        }
+    }
+    
+    private func handleSaveAll(result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            print("All documents saved to: \(url.path)")
+        case .failure(let error):
+            viewModel.errorMessage = error.localizedDescription
+        }
+    }
 }
 
 // MARK: - Preview
@@ -288,6 +401,12 @@ struct FileRowView: View {
                 Image(systemName: "doc.html")
             case "md", "markdown":
                 Image(systemName: "doc.text")
+            case "pdf":
+                Image(systemName: "doc.fill")
+            case "docx":
+                Image(systemName: "doc.text.below.ecg")
+            case "png", "jpg", "jpeg", "heic", "heif", "tiff", "bmp", "gif":
+                Image(systemName: "photo")
             default:
                 Image(systemName: "doc")
             }
@@ -429,7 +548,7 @@ struct PreviewContentView: View {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 48))
                     Text("Formato no compatible")
-                    Text("Soportado: TXT, HTML")
+                    Text("Soportado: TXT, HTML, PDF, DOCX, Imágenes")
                         .font(.caption)
                 }
             case .error(let message):
