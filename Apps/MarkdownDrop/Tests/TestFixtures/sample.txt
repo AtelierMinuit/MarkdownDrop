@@ -1,0 +1,32 @@
+Este es un documento de texto simple.
+
+Contiene varios párrafos con texto normal.
+
+También tiene líneas en blanco entre párrafos.
+
+Y caracteres Unicode: ¡Hola! ¿Cómo estás? ñ á é í ó ú.
+
+Y saltos de línea
+como este.
+
+# Este es un encabezado
+
+## Este es un subencabezado
+
+- Lista item 1
+- Lista item 2
+- Lista item 3
+
+1. Lista ordenada 1
+2. Lista ordenada 2
+
+> Esto es una cita
+
+```swift
+let code = "Hola"
+print(code)
+```
+
+---
+
+Texto después de la línea horizontal.

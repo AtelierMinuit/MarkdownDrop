@@ -1,0 +1,21 @@
+Caracteres Unicode:
+
+Español: ¡Hola! ¿Cómo estás? Esto es una prueba con caracteres especiales: ñ, á, é, í, ó, ú, ü.
+
+Francés: café, naïve, déjà, façade
+
+Alemán: Müller, Größe, über
+
+Matemáticas: ±, ×, ÷, ¼, ½, ¾, ², ³
+
+Símbolos: ©, ®, ™, €, £, ¥, ¢, §, ¶
+
+Emoji: 😀 🎉 🚀 🌟 ✅
+
+Chino: 你好世界
+
+Japonés: こんにちは
+
+Árabe: مرحبا
+
+Ruso: Привет мир

@@ -1,0 +1,25 @@
+# Xcode
+.DS_Store
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xcworkspace/
+xcodeproj/
+
+# Build products
+*.app
+*.appex
+*.dSYM.zip
+*.dSYM/
+Build/
+DerivedData/
+
+# Swift Package Manager
+.Package.resolved
+build/
+
+# macOS
+*.log
+*.swp
+*~
