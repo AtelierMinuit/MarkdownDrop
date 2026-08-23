@@ -2,8 +2,8 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Parser for DOCX files (Office Open XML format)
-/// DOCX files are essentially ZIP archives containing XML files
-/// Now includes table support
+/// DOCX files are ZIP archives containing XML files
+/// Uses system `unzip` command for extraction (available on macOS by default)
 final class DOCXParser: DocumentParser {
     
     let supportedExtensions: [String] = ["docx"]
@@ -33,8 +33,8 @@ final class DOCXParser: DocumentParser {
             // Read the DOCX file (which is a ZIP archive)
             let data = try Data(contentsOf: securityScopedURL)
             
-            // Extract the main document XML
-            let documentXML = try extractDocumentXML(from: data)
+            // Extract the main document XML using unzip CLI
+            let documentXML = try extractDocumentXML(from: data, originalURL: url)
             
             // Parse the XML to extract content
             let (textContent, blocks) = try parseDocumentXML(documentXML)
@@ -56,28 +56,89 @@ final class DOCXParser: DocumentParser {
         }
     }
     
-    /// Extract document.xml from DOCX ZIP archive
-    private func extractDocumentXML(from data: Data) throws -> String {
-        // DOCX structure: word/document.xml contains the main content
-        // For now, we'll use a simple approach to extract the XML
-        // In a production environment with proper ZIP support, we would:
-        // 1. Open the ZIP archive
-        // 2. Navigate to word/document.xml
-        // 3. Read and return the XML content
+    /// Extract document.xml from DOCX ZIP archive using system unzip command
+    /// - Parameters:
+    ///   - data: The DOCX file data (ZIP archive)
+    ///   - originalURL: The original file URL (for temp file naming)
+    /// - Returns: The XML content of word/document.xml
+    /// - Throws: DOCXParsingError
+    private func extractDocumentXML(from data: Data, originalURL: URL) throws -> String {
+        // Create a temporary directory for extraction
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("docx_extract_\(UUID().uuidString)")
         
-        // For testing purposes in the sandbox, we'll try to parse as XML directly
-        // This is a fallback for environments without ZIP support
-        
-        // Try to decode as UTF-8 string (might work if the data is already XML)
-        if let xmlString = String(data: data, encoding: .utf8) {
-            // Check if it looks like XML
-            if xmlString.contains("<?xml") || xmlString.contains("<w:") {
-                return xmlString
-            }
+        defer {
+            // Clean up: remove temporary directory
+            try? FileManager.default.removeItem(at: tempDir)
         }
         
-        // If we can't extract properly, throw an error
-        throw DOCXParsingError.cannotReadDocumentXML
+        // Create the temporary directory
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        
+        // Create a temporary file for the DOCX data
+        let tempFileURL = tempDir.appendingPathComponent("document.docx")
+        
+        defer {
+            // Clean up: remove temporary file
+            try? FileManager.default.removeItem(at: tempFileURL)
+        }
+        
+        // Write the DOCX data to temporary file
+        try data.write(to: tempFileURL)
+        
+        // Use system unzip command to extract
+        // unzip is available by default on macOS at /usr/bin/unzip
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        process.arguments = [
+            tempFileURL.path,
+            "-d", tempDir.path,
+            "-q",           // Quiet mode
+            "-o"            // Overwrite without prompting
+        ]
+        
+        // Set up pipes for output
+        let outputPipe = Pipe()
+        let errorPipe = Pipe()
+        process.standardOutput = outputPipe
+        process.standardError = errorPipe
+        
+        // Launch the process
+        try process.run()
+        process.waitUntilExit()
+        
+        // Check exit status
+        if process.terminationStatus != 0 {
+            // Try to get error output
+            let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
+            let errorString = String(data: errorData, encoding: .utf8) ?? "Unknown error"
+            
+            // Clean up pipes
+            outputPipe.fileHandleForReading.closeFile()
+            errorPipe.fileHandleForReading.closeFile()
+            
+            throw DOCXParsingError.invalidZIPArchive(error: errorString)
+        }
+        
+        // Close pipes
+        outputPipe.fileHandleForReading.closeFile()
+        errorPipe.fileHandleForReading.closeFile()
+        
+        // Read word/document.xml
+        let documentURL = tempDir
+            .appendingPathComponent("word")
+            .appendingPathComponent("document.xml")
+        
+        guard FileManager.default.fileExists(atPath: documentURL.path) else {
+            throw DOCXParsingError.documentXMLNotFound
+        }
+        
+        let documentData = try Data(contentsOf: documentURL)
+        guard let documentXML = String(data: documentData, encoding: .utf8) else {
+            throw DOCXParsingError.invalidEncoding
+        }
+        
+        return documentXML
     }
     
     /// Parse the document.xml content
@@ -395,7 +456,7 @@ final class DOCXXMLParser: NSObject, XMLParserDelegate {
 // MARK: - Error Types
 
 enum DOCXParsingError: Error {
-    case invalidZIPArchive
+    case invalidZIPArchive(error: String)
     case documentXMLNotFound
     case cannotReadDocumentXML
     case invalidEncoding
@@ -403,8 +464,8 @@ enum DOCXParsingError: Error {
     
     var localizedDescription: String {
         switch self {
-        case .invalidZIPArchive:
-            return "Invalid DOCX file: not a valid ZIP archive"
+        case .invalidZIPArchive(let error):
+            return "Invalid DOCX file (not a valid ZIP archive): \(error)"
         case .documentXMLNotFound:
             return "Invalid DOCX file: word/document.xml not found"
         case .cannotReadDocumentXML:
