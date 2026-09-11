@@ -9,8 +9,7 @@ final class DOCXParser: DocumentParser {
     let supportedExtensions: [String] = ["docx"]
     
     let supportedUTTypes: [UTType] = [
-        UTType(filenameExtension: "docx") ?? UTType(data: "docx" as Data),
-        UTType(importedFrom: kUTTypeCompositeContent as String) ?? UTType(filenameExtension: "docx")!
+        UTType(filenameExtension: "docx") ?? .data
     ]
     
     func canParse(_ url: URL) -> Bool {

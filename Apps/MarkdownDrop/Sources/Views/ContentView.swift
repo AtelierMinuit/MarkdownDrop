@@ -17,7 +17,7 @@ struct ContentView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .background(Color(.windowBackgroundColor))
-                    .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+                    .edgeBorder(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
                 
                 // Batch progress bar (if processing)
                 if viewModel.isBatchProcessing {
@@ -25,7 +25,7 @@ struct ContentView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(Color(.controlBackgroundColor))
-                        .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+                        .edgeBorder(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
                 }
                 
                 // Main content area
@@ -482,7 +482,7 @@ struct PreviewContentView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color(.controlBackgroundColor))
-            .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+            .edgeBorder(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
             
             // Content
             if let markdown = markdown, !markdown.isEmpty {
@@ -606,35 +606,25 @@ struct EdgeBorder: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         for edge in edges {
-            var x: CGFloat = 0
-            var y: CGFloat = 0
-            var width = rect.width
-            var height: CGFloat = 0
-            
+            let stripe: CGRect
             switch edge {
             case .top:
-                y = 0
-                height = width
+                stripe = CGRect(x: 0, y: 0, width: rect.width, height: width)
             case .bottom:
-                y = rect.height - width
-                height = width
+                stripe = CGRect(x: 0, y: rect.height - width, width: rect.width, height: width)
             case .leading:
-                width = height
-                height = rect.height
+                stripe = CGRect(x: 0, y: 0, width: width, height: rect.height)
             case .trailing:
-                x = rect.width - width
-                width = height
-                height = rect.height
+                stripe = CGRect(x: rect.width - width, y: 0, width: width, height: rect.height)
             }
-            
-            path.addRect(CGRect(x: x, y: y, width: width, height: height))
+            path.addRect(stripe)
         }
         return path
     }
 }
 
 extension View {
-    func border<S>(_ content: S, width: CGFloat = 1, edges: [Edge] = Edge.Set.all) -> some View where S : ShapeStyle {
+    func edgeBorder<S>(_ content: S, width: CGFloat = 1, edges: [Edge] = Edge.Set.all) -> some View where S : ShapeStyle {
         overlay(EdgeBorder(width: width, edges: edges).stroke(content))
     }
 }

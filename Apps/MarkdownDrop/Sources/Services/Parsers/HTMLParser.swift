@@ -507,11 +507,16 @@ final class HTMLParser: DocumentParser {
         }
         
         // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        if let regex = try? NSRegularExpression(pattern: "&#(\\d+);") {
+            let nsText = result as NSString
+            let matches = regex.matches(in: result, range: NSRange(location: 0, length: nsText.length)).reversed()
+            for match in matches {
+                guard let numberRange = Range(match.range(at: 1), in: result) else { continue }
+                if let number = Int(result[numberRange]), let scalar = UnicodeScalar(number) {
+                    let entityRange = Range(match.range, in: result)!
+                    result.replaceSubrange(entityRange, with: String(scalar))
+                }
             }
-            return match
         }
         
         return result
@@ -553,22 +558,30 @@ extension String {
         var result = self
         
         // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        if let regex = try? NSRegularExpression(pattern: "&#(\\d+);") {
+            let nsText = result as NSString
+            let matches = regex.matches(in: result, range: NSRange(location: 0, length: nsText.length)).reversed()
+            for match in matches {
+                guard let numberRange = Range(match.range(at: 1), in: result) else { continue }
+                if let number = Int(result[numberRange]), let scalar = UnicodeScalar(number) {
+                    let entityRange = Range(match.range, in: result)!
+                    result.replaceSubrange(entityRange, with: String(scalar))
+                }
             }
-            return match
         }
         
         // Hex entities
-        result = result.replacingOccurrences(of: "&#x([0-9a-fA-F]+);") { match in
-            if let hexString = match.range(of: "x([0-9a-fA-F]+)")?.description {
-                let cleanHex = hexString.replacingOccurrences(of: "x", with: "").replacingOccurrences(of: ";", with: "")
-                if let number = UInt32(cleanHex, radix: 16) {
-                    return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        if let regex = try? NSRegularExpression(pattern: "&#x([0-9a-fA-F]+);", options: .caseInsensitive) {
+            let nsText = result as NSString
+            let matches = regex.matches(in: result, range: NSRange(location: 0, length: nsText.length)).reversed()
+            for match in matches {
+                guard let hexRange = Range(match.range(at: 1), in: result) else { continue }
+                let cleanHex = result[hexRange]
+                if let number = UInt32(cleanHex, radix: 16), let scalar = UnicodeScalar(number) {
+                    let entityRange = Range(match.range, in: result)!
+                    result.replaceSubrange(entityRange, with: String(scalar))
                 }
             }
-            return match
         }
         
         // Named entities
