@@ -153,7 +153,8 @@ final class DOCXParserTests: XCTestCase {
         // we would create a valid DOCX file
         
         // For now, return a simple structure that the parser can attempt to parse
-        let xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+        let xmlContent = """
+<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
         <w:p>
@@ -168,7 +169,8 @@ final class DOCXParserTests: XCTestCase {
     }
     
     private func createEmptyDOCX() throws -> Data {
-        let xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+        let xmlContent = """
+<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
     </w:body>
@@ -178,7 +180,8 @@ final class DOCXParserTests: XCTestCase {
     }
     
     private func createDOCXWithUnicode() throws -> Data {
-        let xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+        let xmlContent = """
+<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
         <w:p>
