@@ -89,6 +89,7 @@ final class MarkdownExporterTests: XCTestCase {
         
         let outputDir = tempDir.appendingPathComponent("test_output")
         
+        defer { try? FileManager.default.removeItem(at: outputDir) }
         do {
             let savedURLs = try await exporter.exportMultiple([doc1, doc2], to: outputDir)
             
@@ -104,8 +105,6 @@ final class MarkdownExporterTests: XCTestCase {
             XCTAssertTrue(fileNames.contains("file2.md"))
         } catch {
             XCTFail("Export failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: outputDir)
         }
     }
     
@@ -161,6 +160,7 @@ final class MarkdownExporterTests: XCTestCase {
         
         XCTAssertFalse(FileManager.default.fileExists(atPath: newDir.path))
         
+        defer { try? FileManager.default.removeItem(at: newDir) }
         do {
             try exporter.createDirectoryIfNeeded(at: newDir)
             
@@ -169,8 +169,6 @@ final class MarkdownExporterTests: XCTestCase {
             XCTAssertTrue(isDirectory.boolValue)
         } catch {
             XCTFail("Directory creation failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: newDir)
         }
     }
     
@@ -188,14 +186,13 @@ final class MarkdownExporterTests: XCTestCase {
         // Test when file exists
         try? "Contenido".write(to: testURL, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: testURL) }
         do {
             let resolvedURL = try exporter.resolveFileConflict(for: testURL)
             XCTAssertNotEqual(resolvedURL, testURL)
             XCTAssertTrue(resolvedURL.lastPathComponent.hasPrefix("conflict_test-"))
         } catch {
             XCTFail("Should not throw when file exists")
-        } finally {
-            try? FileManager.default.removeItem(at: testURL)
         }
     }
     

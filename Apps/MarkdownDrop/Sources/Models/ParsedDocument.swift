@@ -15,10 +15,10 @@ enum BlockType: Equatable {
 struct DocumentMetadata: Equatable {
     var fileName: String
     var fileExtension: String
-    var originalURL: URL?
-    var encoding: String?
-    var characterCount: Int
-    var lineCount: Int
+    var originalURL: URL? = nil
+    var encoding: String? = nil
+    var characterCount: Int = 0
+    var lineCount: Int = 0
 }
 
 /// A parsed document containing structured content blocks

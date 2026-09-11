@@ -108,7 +108,7 @@ final class ImageParserTests: XCTestCase {
         // This test would require actual Vision framework in a Mac environment
         // In the sandbox, we can only test that the parser doesn't crash
         
-        let bundle = Bundle(for: type(of: self))
+        let bundle = Bundle.module
         let samplePNG = bundle.url(forResource: "sample", withExtension: "png")
         
         if let samplePNG = samplePNG, FileManager.default.fileExists(atPath: samplePNG.path) {
@@ -132,7 +132,7 @@ final class ImageParserTests: XCTestCase {
     }
     
     func testParseJPEGImage() async {
-        let bundle = Bundle(for: type(of: self))
+        let bundle = Bundle.module
         let sampleJPG = bundle.url(forResource: "sample", withExtension: "jpg")
         
         if let sampleJPG = sampleJPG, FileManager.default.fileExists(atPath: sampleJPG.path) {
@@ -157,7 +157,7 @@ final class ImageParserTests: XCTestCase {
         let testURL = tempDir.appendingPathComponent("test_ocr.png")
         
         // Copy sample image or create a placeholder
-        let bundle = Bundle(for: type(of: self))
+        let bundle = Bundle.module
         let samplePNG = bundle.url(forResource: "sample", withExtension: "png")
         
         if let samplePNG = samplePNG {

@@ -3,7 +3,7 @@ import XCTest
 
 final class HTMLParserTests: XCTestCase {
     
-    private let testBundle = Bundle(for: type(of: self))
+    private let testBundle = Bundle.module
     private var parser: HTMLParser!
     
     override func setUp() {

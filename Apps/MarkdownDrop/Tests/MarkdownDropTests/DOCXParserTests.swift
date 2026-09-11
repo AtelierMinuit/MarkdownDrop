@@ -50,7 +50,7 @@ final class DOCXParserTests: XCTestCase {
     
     func testParseSimpleDOCX() async {
         // Use the sample.docx file if available
-        let bundle = Bundle(for: type(of: self))
+        let bundle = Bundle.module
         let sampleDOCX = bundle.url(forResource: "sample", withExtension: "docx")
         
         if let sampleDOCX = sampleDOCX, FileManager.default.fileExists(atPath: sampleDOCX.path) {

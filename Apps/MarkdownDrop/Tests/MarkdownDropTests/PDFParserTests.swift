@@ -48,7 +48,7 @@ final class PDFParserTests: XCTestCase {
         let testURL = tempDir.appendingPathComponent("test_simple.pdf")
         
         // Copy the sample PDF if it exists
-        let samplePDF = Bundle(for: type(of: self)).url(forResource: "sample", withExtension: "pdf")
+        let samplePDF = Bundle.module.url(forResource: "sample", withExtension: "pdf")
         if let samplePDF = samplePDF, FileManager.default.fileExists(atPath: samplePDF.path) {
             try? FileManager.default.copyItem(at: samplePDF, to: testURL)
         } else {
