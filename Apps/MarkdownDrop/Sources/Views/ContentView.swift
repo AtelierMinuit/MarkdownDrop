@@ -268,7 +268,6 @@ struct ContentView: View {
                     .help("Guardar como...")
                 }
             }
-        }
     }
     
     // MARK: - Drop Handling
