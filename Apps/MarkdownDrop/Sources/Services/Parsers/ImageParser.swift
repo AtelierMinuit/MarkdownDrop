@@ -107,7 +107,7 @@ final class ImageParser: DocumentParser {
         do {
             // Load the image
             guard let image = NSImage(contentsOf: url) else {
-                throw OCRParsingError.imageLoadFailed(url)
+                throw OCRParsingError.imageLoadFailed(url, nil)
             }
             
             // Process the image to improve OCR results

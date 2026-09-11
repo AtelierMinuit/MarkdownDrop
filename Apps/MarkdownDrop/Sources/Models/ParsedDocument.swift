@@ -89,7 +89,7 @@ enum DocumentProcessingStatus {
 }
 
 /// A file item in the UI
-struct FileItem: Identifiable, Equatable, Hashable {
+struct FileItem: Identifiable, Equatable {
     let id: UUID
     let url: URL
     let fileName: String
@@ -102,5 +102,13 @@ struct FileItem: Identifiable, Equatable, Hashable {
         self.fileName = url.lastPathComponent
         self.fileExtension = url.pathExtension.lowercased()
         self.state = state
+    }
+    
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+    
+    static func == (lhs: FileItem, rhs: FileItem) -> Bool {
+        lhs.id == rhs.id && lhs.state == rhs.state
     }
 }

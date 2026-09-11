@@ -39,7 +39,7 @@ struct ContentView: View {
                         // Files list
                         filesListView
                             .frame(minWidth: 200, idealWidth: 250, maxWidth: 300)
-                        
+                    } right: {
                         // Preview area
                         previewView
                             .frame(minWidth: 200)
@@ -607,19 +607,17 @@ struct EdgeBorder: Shape {
     
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        for edge in edges {
-            let stripe: CGRect
-            switch edge {
-            case .top:
-                stripe = CGRect(x: 0, y: 0, width: rect.width, height: width)
-            case .bottom:
-                stripe = CGRect(x: 0, y: rect.height - width, width: rect.width, height: width)
-            case .leading:
-                stripe = CGRect(x: 0, y: 0, width: width, height: rect.height)
-            case .trailing:
-                stripe = CGRect(x: rect.width - width, y: 0, width: width, height: rect.height)
-            }
-            path.addRect(stripe)
+        if edges.contains(.top) {
+            path.addRect(CGRect(x: 0, y: 0, width: rect.width, height: width))
+        }
+        if edges.contains(.bottom) {
+            path.addRect(CGRect(x: 0, y: rect.height - width, width: rect.width, height: width))
+        }
+        if edges.contains(.leading) {
+            path.addRect(CGRect(x: 0, y: 0, width: width, height: rect.height))
+        }
+        if edges.contains(.trailing) {
+            path.addRect(CGRect(x: rect.width - width, y: 0, width: width, height: rect.height))
         }
         return path
     }
