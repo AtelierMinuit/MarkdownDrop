@@ -21,8 +21,8 @@ final class PDFParser: DocumentParser {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -30,13 +30,12 @@ final class PDFParser: DocumentParser {
     }
     
     func parse(_ url: URL) async throws -> ParsedDocument {
-        // Use security-scoped access if needed
-        let securityScopedURL = try url.startAccessingSecurityScopedResource()
-        defer { url.stopAccessingSecurityScopedResource() }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
         
         do {
             // Load PDF document
-            guard let pdfDocument = PDFDocument(url: securityScopedURL) else {
+            guard let pdfDocument = PDFDocument(url: url) else {
                 throw ParsingError.unsupportedFormat(url)
             }
             

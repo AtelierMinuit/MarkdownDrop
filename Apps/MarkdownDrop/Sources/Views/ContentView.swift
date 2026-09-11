@@ -62,11 +62,7 @@ struct ContentView: View {
                 isPresented: $showSavePanel,
                 document: SaveDocument(text: viewModel.selectedMarkdown ?? ""),
                 contentType: .markdown,
-                defaultFilename: viewModel.selectedFileItem?.fileName.replacingOccurrences(
-                    of: ".\\(viewModel.selectedFileItem?.fileExtension ?? "")$",
-                    with: ".md",
-                    options: .regularExpression
-                ) ?? "document.md"
+                defaultFilename: defaultExportFilename()
             ) { result in
                 handleFileExport(result: result)
             }
@@ -257,8 +253,8 @@ struct ContentView: View {
         }
     }
     
+    @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarContent {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.selectedMarkdown != nil {
                     Button(action: viewModel.copySelectedToClipboard) {
@@ -276,6 +272,12 @@ struct ContentView: View {
     }
     
     // MARK: - Drop Handling
+    
+    private func defaultExportFilename() -> String {
+        guard let item = viewModel.selectedFileItem else { return "document.md" }
+        let baseName = (item.fileName as NSString).deletingPathExtension
+        return baseName.isEmpty ? "document.md" : "\(baseName).md"
+    }
     
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         Task {
@@ -601,7 +603,7 @@ extension UTType {
 
 struct EdgeBorder: Shape {
     var width: CGFloat
-    var edges: [Edge]
+    var edges: Edge.Set
     
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -624,7 +626,7 @@ struct EdgeBorder: Shape {
 }
 
 extension View {
-    func edgeBorder<S>(_ content: S, width: CGFloat = 1, edges: [Edge] = Edge.Set.all) -> some View where S : ShapeStyle {
+    func edgeBorder<S>(_ content: S, width: CGFloat = 1, edges: Edge.Set = .all) -> some View where S : ShapeStyle {
         overlay(EdgeBorder(width: width, edges: edges).stroke(content))
     }
 }

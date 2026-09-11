@@ -89,7 +89,7 @@ enum DocumentProcessingStatus {
 }
 
 /// A file item in the UI
-struct FileItem: Identifiable, Equatable {
+struct FileItem: Identifiable, Equatable, Hashable {
     let id: UUID
     let url: URL
     let fileName: String

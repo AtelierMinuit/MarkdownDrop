@@ -92,8 +92,8 @@ final class ImageParser: DocumentParser {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -101,12 +101,12 @@ final class ImageParser: DocumentParser {
     }
     
     func parse(_ url: URL) async throws -> ParsedDocument {
-        let securityScopedURL = try url.startAccessingSecurityScopedResource()
-        defer { url.stopAccessingSecurityScopedResource() }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
         
         do {
             // Load the image
-            guard let image = NSImage(contentsOf: securityScopedURL) else {
+            guard let image = NSImage(contentsOf: url) else {
                 throw OCRParsingError.imageLoadFailed(url)
             }
             

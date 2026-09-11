@@ -23,8 +23,8 @@ final class HTMLParser: DocumentParser {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -485,10 +485,10 @@ final class HTMLParser: DocumentParser {
             "&hellip;": "…",
             "&laquo;": "«",
             "&raquo;": "»",
-            "&ldquo;": """,
-            "&rdquo;": """,
-            "&lsquo;": "'",
-            "&rsquo;": "'",
+            "&ldquo;": "“",
+            "&rdquo;": "”",
+            "&lsquo;": "‘",
+            "&rsquo;": "’",
             "&bull;": "•",
             "&middot;": "·",
             "&deg;": "°",
@@ -590,7 +590,7 @@ extension String {
             "apos": "'", "copy": "©", "reg": "®", "trade": "™", "euro": "€",
             "pound": "£", "yen": "¥", "cent": "¢", "sect": "§", "para": "¶",
             "mdash": "—", "ndash": "–", "hellip": "…", "laquo": "«", "raquo": "»",
-            "ldquo": """, "rdquo": """, "lsquo": "'", "rsquo": "'",
+            "ldquo": "“", "rdquo": "”", "lsquo": "‘", "rsquo": "’",
             "bull": "•", "middot": "·", "deg": "°", "plusmn": "±", "times": "×",
             "divide": "÷", "frac14": "¼", "frac12": "½", "frac34": "¾",
             "sup2": "²", "sup3": "³"
