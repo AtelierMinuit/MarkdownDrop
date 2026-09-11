@@ -163,7 +163,8 @@ final class DOCXParserTests: XCTestCase {
             </w:r>
         </w:p>
     </w:body>
-</w:document>"""
+</w:document>
+"""
         
         return xmlContent.data(using: .utf8) ?? Data()
     }
@@ -174,7 +175,8 @@ final class DOCXParserTests: XCTestCase {
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
     </w:body>
-</w:document>"""
+</w:document>
+"""
         
         return xmlContent.data(using: .utf8) ?? Data()
     }
@@ -195,7 +197,8 @@ final class DOCXParserTests: XCTestCase {
             </w:r>
         </w:p>
     </w:body>
-</w:document>"""
+</w:document>
+"""
         
         return xmlContent.data(using: .utf8) ?? Data()
     }
