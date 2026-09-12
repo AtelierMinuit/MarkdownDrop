@@ -1,6 +1,7 @@
 import XCTest
 @testable import MarkdownDrop
 
+@MainActor
 final class DesignSystemTests: XCTestCase {
 
     // MARK: - AppDesign status color / labels
@@ -65,8 +66,13 @@ final class DesignSystemTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
 
         vm.addFiles(from: [url])
+        await Task.yield()
         try? await Task.sleep(nanoseconds: 500_000_000)
 
+        guard !vm.fileItems.isEmpty else {
+            XCTFail("File not added")
+            return
+        }
         let item = vm.fileItems[0]
         vm.retryFile(item)
         XCTAssertEqual(item.state, .pending)

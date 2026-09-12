@@ -1,6 +1,7 @@
 import XCTest
 @testable import MarkdownDrop
 
+@MainActor
 final class DocumentViewModelTests: XCTestCase {
     
     private var viewModel: DocumentViewModel!
