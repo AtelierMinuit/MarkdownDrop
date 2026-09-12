@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import UniformTypeIdentifiers
 
 /// Handles exporting Markdown to files

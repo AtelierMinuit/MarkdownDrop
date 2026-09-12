@@ -216,7 +216,7 @@ enum MarkdownRenderer {
             } else if line.hasPrefix("> ") {
                 var s = AttributedString(String(line.dropFirst(2)))
                 s.foregroundColor = .secondary
-                s.inlinePresentationIntent = .italic
+                s.inlinePresentationIntent = .emphasized
                 result += s + "\n"
             } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
                 var bullet = AttributedString("•  ")
@@ -296,7 +296,7 @@ enum MarkdownRenderer {
             if let range = attr.range(of: "*\(inner)*") {
                 attr.replaceSubrange(range, with: AttributedString(inner))
                 if let newRange = attr.range(of: inner) {
-                    attr[newRange].inlinePresentationIntent = .italic
+                    attr[newRange].inlinePresentationIntent = .emphasized
                 }
             }
         }

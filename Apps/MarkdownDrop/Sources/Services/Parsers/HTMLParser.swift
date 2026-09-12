@@ -22,8 +22,7 @@ final class HTMLParser: DocumentParser {
     func canParse(_ url: URL) -> Bool {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
-        if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
+        if let type = UTType(filenameExtension: url.pathExtension) {
             let utTypeCheck = supportedUTTypes.contains { $0 == type }
             return extensionCheck || utTypeCheck
         }
@@ -506,14 +505,23 @@ final class HTMLParser: DocumentParser {
             result = result.replacingOccurrences(of: entity, with: replacement)
         }
         
-        // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
-            }
-            return match
-        }
+        result = Self.replaceNumericEntities(in: result)
         
+        return result
+    }
+    
+    private static func replaceNumericEntities(in string: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: "&#(\\d+);") else { return string }
+        let ns = string as NSString
+        let matches = regex.matches(in: string, range: NSRange(location: 0, length: ns.length))
+        var result = string
+        for match in matches.reversed() {
+            let full = ns.substring(with: match.range)
+            let numberStr = ns.substring(with: match.range(at: 1))
+            if let number = Int(numberStr), let scalar = UnicodeScalar(number) {
+                result = result.replacingOccurrences(of: full, with: String(scalar))
+            }
+        }
         return result
     }
     
@@ -552,23 +560,22 @@ extension String {
     func decodingHTMLEntities() -> String {
         var result = self
         
-        // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        // Numeric decimal entities: &#123;
+        result = Self.replaceMatches(in: result, pattern: "&#(\\d+);") { ns, match in
+            let numberStr = ns.substring(with: match.range(at: 1))
+            if let number = Int(numberStr), let scalar = UnicodeScalar(number) {
+                return String(scalar)
             }
-            return match
+            return ns.substring(with: match.range)
         }
         
-        // Hex entities
-        result = result.replacingOccurrences(of: "&#x([0-9a-fA-F]+);") { match in
-            if let hexString = match.range(of: "x([0-9a-fA-F]+)")?.description {
-                let cleanHex = hexString.replacingOccurrences(of: "x", with: "").replacingOccurrences(of: ";", with: "")
-                if let number = UInt32(cleanHex, radix: 16) {
-                    return String(UnicodeScalar(number) ?? UnicodeScalar(0))
-                }
+        // Hex entities: &#x1F600;
+        result = Self.replaceMatches(in: result, pattern: "&#x([0-9a-fA-F]+);") { ns, match in
+            let hexStr = ns.substring(with: match.range(at: 1))
+            if let number = UInt32(hexStr, radix: 16), let scalar = UnicodeScalar(number) {
+                return String(scalar)
             }
-            return match
+            return ns.substring(with: match.range)
         }
         
         // Named entities
@@ -577,7 +584,7 @@ extension String {
             "apos": "'", "copy": "©", "reg": "®", "trade": "™", "euro": "€",
             "pound": "£", "yen": "¥", "cent": "¢", "sect": "§", "para": "¶",
             "mdash": "—", "ndash": "–", "hellip": "…", "laquo": "«", "raquo": "»",
-            "ldquo": """, "rdquo": """, "lsquo": "'", "rsquo": "'",
+            "ldquo": "“", "rdquo": "”", "lsquo": "‘", "rsquo": "’",
             "bull": "•", "middot": "·", "deg": "°", "plusmn": "±", "times": "×",
             "divide": "÷", "frac14": "¼", "frac12": "½", "frac34": "¾",
             "sup2": "²", "sup3": "³"
@@ -587,6 +594,23 @@ extension String {
             result = result.replacingOccurrences(of: "&\(name);", with: replacement)
         }
         
+        return result
+    }
+    
+    private static func replaceMatches(
+        in string: String,
+        pattern: String,
+        replacement: (NSString, NSTextCheckingResult) -> String
+    ) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return string }
+        let ns = string as NSString
+        let matches = regex.matches(in: string, range: NSRange(location: 0, length: ns.length))
+        var result = string
+        for match in matches.reversed() {
+            let full = ns.substring(with: match.range)
+            let replacementStr = replacement(ns, match)
+            result = result.replacingOccurrences(of: full, with: replacementStr)
+        }
         return result
     }
 }

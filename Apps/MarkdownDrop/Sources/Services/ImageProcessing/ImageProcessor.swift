@@ -292,7 +292,7 @@ struct ChainedImageProcessor: ImageProcessor {
 // MARK: - Image Processing Presets
 
 /// Predefined processing pipelines for different use cases
-enum ImageProcessingPreset: CaseIterable {
+enum ImageProcessingPreset: CaseIterable, Codable {
     case none
     case standard
     case highQuality

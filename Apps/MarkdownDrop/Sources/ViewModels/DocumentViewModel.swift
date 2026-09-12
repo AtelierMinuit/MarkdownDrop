@@ -29,7 +29,8 @@ final class DocumentViewModel: ObservableObject {
     }
     
     deinit {
-        cancelBatchProcessing()
+        batchProcessingTask?.cancel()
+        batchProcessingTask = nil
     }
     
     /// Add files from URLs
@@ -254,19 +255,15 @@ final class DocumentViewModel: ObservableObject {
     // MARK: - Private Methods
     
     private func addFilesAsync(_ urls: [URL]) async {
-        await MainActor.run {
-            // Filter out duplicates
+        let newURLs = await MainActor.run { () -> [URL] in
             let existingURLs = Set(fileItems.map { $0.url })
             let newURLs = urls.filter { !existingURLs.contains($0) }
-            
-            // Create new file items
             let newItems = newURLs.map { FileItem(url: $0) }
             fileItems.append(contentsOf: newItems)
-            
-            // Select the first new item
             if let firstNew = newItems.first {
                 selectedFileItem = firstNew
             }
+            return newURLs
         }
         
         // Process the new files

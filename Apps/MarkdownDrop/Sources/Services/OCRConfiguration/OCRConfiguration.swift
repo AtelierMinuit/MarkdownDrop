@@ -1,4 +1,5 @@
 import Foundation
+import Vision
 
 /// Configuration for OCR (Optical Character Recognition) processing
 /// Allows customization of recognition parameters for different use cases

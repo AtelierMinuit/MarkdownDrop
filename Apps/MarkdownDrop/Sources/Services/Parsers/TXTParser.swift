@@ -16,9 +16,7 @@ final class TXTParser: DocumentParser {
     func canParse(_ url: URL) -> Bool {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
-        // Also check UTType if available
-        if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
+        if let type = UTType(filenameExtension: url.pathExtension) {
             let utTypeCheck = supportedUTTypes.contains { $0 == type }
             return extensionCheck || utTypeCheck
         }
@@ -47,58 +45,38 @@ final class TXTParser: DocumentParser {
     }
     
     private func readTextFile(at url: URL) async throws -> String {
-        // Use security-scoped access if needed
-        let bookmarkData = try url.bookmarkData()
-        
         do {
-            // Try UTF-8 first
             let data = try Data(contentsOf: url)
             if let content = String(data: data, encoding: .utf8) {
                 return content
             }
-            
-            // Try other encodings
-            if let content = try String(contentsOf: url, encoding: .utf8) {
+            if let content = String(data: data, encoding: .isoLatin1) {
                 return content
             }
-            
-            // Try with detected encoding
-            if let encoding = detectEncoding(at: url), 
-               let content = try String(contentsOf: url, encoding: String.Encoding(rawValue: CFStringEncodingConvertToNSStringEncoding(CFStringConvertEncodingToIANACharSetName(CFStringConvertNSStringEncodingToEncoding(encoding)))))) {
-                return content
-            }
-            
-            // Fallback to UTF-8 with lossy conversion
-            return String(data: try Data(contentsOf: url), encoding: .utf8) ?? ""
+            return String(decoding: data, as: UTF8.self)
         } catch {
             throw ParsingError.fileReadFailed(url, error)
         }
     }
     
     private func detectEncoding(at url: URL) -> String? {
-        // Try to detect encoding by reading the first few bytes
-        do {
-            let data = try Data(contentsOf: url)
-            
-            // Check for BOM (Byte Order Mark)
-            if data.count >= 3 {
-                if data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
-                    return "UTF-8"
-                }
-                if data[0] == 0xFF && data[1] == 0xFE {
-                    return "UTF-16LE"
-                }
-                if data[0] == 0xFE && data[1] == 0xFF {
-                    return "UTF-16BE"
-                }
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        
+        if data.count >= 3 {
+            if data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
+                return "UTF-8"
             }
-            
-            // Default to UTF-8
-            return "UTF-8"
-        } catch {
-            return nil
+            if data[0] == 0xFF && data[1] == 0xFE {
+                return "UTF-16LE"
+            }
+            if data[0] == 0xFE && data[1] == 0xFF {
+                return "UTF-16BE"
+            }
         }
+        
+        return "UTF-8"
     }
+    
     
     private func parseTextContent(_ content: String) -> [BlockType] {
         var blocks: [BlockType] = []
