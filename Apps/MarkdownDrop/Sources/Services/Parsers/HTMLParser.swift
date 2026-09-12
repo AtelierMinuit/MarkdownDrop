@@ -174,7 +174,7 @@ final class HTMLParser: DocumentParser {
         let blockClosings = [
             "</h1", "</h2", "</h3", "</h4", "</h5", "</h6",
             "</p", "</div", "</table",
-            "</ul", "</ol", "</blockquote", "</pre", "</code",
+            "</ul", "</ol", "</blockquote",
             "</body", "</html",
             "<hr", "<br"
         ]
@@ -239,18 +239,18 @@ final class HTMLParser: DocumentParser {
         }
         
         // Check for horizontal rule
-        if lowercased.contains("<hr") || lowercased.contains("</hr") {
+        if lowercased.contains("<hr") {
             return [.horizontalRule]
         }
         
         // Check for paragraphs
-        if lowercased.contains("<p") || lowercased.contains("</p") {
+        if lowercased.contains("<p") {
             let text = extractTextContent(from: element)
             return [.paragraph(text: cleanHTMLText(text))]
         }
         
         // Check for divs
-        if lowercased.contains("<div") || lowercased.contains("</div") {
+        if lowercased.contains("<div") {
             let text = extractTextContent(from: element)
             return [.paragraph(text: cleanHTMLText(text))]
         }
@@ -381,7 +381,7 @@ final class HTMLParser: DocumentParser {
     private func parseBlockquote(_ element: String) -> BlockType? {
         let lowercased = element.lowercased()
         
-        if lowercased.contains("<blockquote") || lowercased.contains("</blockquote") {
+        if lowercased.contains("<blockquote") {
             let text = extractTextContent(from: element)
             return .quote(text: cleanHTMLText(text))
         }

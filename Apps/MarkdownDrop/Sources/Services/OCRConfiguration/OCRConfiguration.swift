@@ -301,7 +301,7 @@ final class OCRConfigurationManager {
     
     static let shared = OCRConfigurationManager()
     
-    private let userDefaults = UserDefaults.standard
+    var userDefaults: UserDefaults = .standard
     private let configurationKey = "OCRConfiguration"
     
     private init() {}
