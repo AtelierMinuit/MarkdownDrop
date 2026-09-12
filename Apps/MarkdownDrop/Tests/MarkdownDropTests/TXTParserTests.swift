@@ -4,7 +4,6 @@ import XCTest
 final class TXTParserTests: XCTestCase {
     
     private let parser = TXTParser()
-    private let testBundle = Bundle(for: type(of: self))
     
     func testCanParseTXT() {
         let url = URL(fileURLWithPath: "/path/to/test.txt")
@@ -51,6 +50,7 @@ final class TXTParserTests: XCTestCase {
         let content = "Hola mundo"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -67,8 +67,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -79,6 +77,7 @@ final class TXTParserTests: XCTestCase {
         let content = "Primer párrafo\n\nSegundo párrafo\n\nTercer párrafo"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -98,8 +97,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -110,6 +107,7 @@ final class TXTParserTests: XCTestCase {
         let content = "# Encabezado 1\n\n## Encabezado 2\n\n### Encabezado 3"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -137,8 +135,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -149,6 +145,7 @@ final class TXTParserTests: XCTestCase {
         let content = "- Item 1\n- Item 2\n- Item 3\n\n1. Ordered 1\n2. Ordered 2"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -176,8 +173,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -188,6 +183,7 @@ final class TXTParserTests: XCTestCase {
         let content = "¡Hola! ¿Cómo estás? ñ á é í ó ú"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -199,8 +195,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -211,6 +205,7 @@ final class TXTParserTests: XCTestCase {
         let content = ""
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -218,8 +213,6 @@ final class TXTParserTests: XCTestCase {
             XCTAssertEqual(document.blocks.count, 0)
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -230,6 +223,7 @@ final class TXTParserTests: XCTestCase {
         let content = "```swift\nlet x = 5\n```\n\n```\nprint('hello')\n```"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -250,8 +244,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
     
@@ -262,6 +254,7 @@ final class TXTParserTests: XCTestCase {
         let content = "> Esto es una cita\n> Con múltiples líneas"
         try? content.write(to: tempFile, atomically: true, encoding: .utf8)
         
+        defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
             let document = try await parser.parse(tempFile)
             
@@ -274,8 +267,6 @@ final class TXTParserTests: XCTestCase {
             }
         } catch {
             XCTFail("Parsing failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: tempFile)
         }
     }
 }

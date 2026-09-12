@@ -5,7 +5,6 @@ final class ImageProcessorTests: XCTestCase {
     
     // MARK: - Test Setup
     
-    private let testBundle = Bundle(for: type(of: self))
     private var tempImageURL: URL!
     
     override func setUp() {
