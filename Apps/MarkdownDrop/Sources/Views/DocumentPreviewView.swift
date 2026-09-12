@@ -177,6 +177,9 @@ enum MarkdownRenderer {
     /// citas (>), código en línea (`) y bloques (```).
     static func attributed(from markdown: String) -> AttributedString {
         var result = AttributedString()
+        if markdown.isEmpty {
+            return result
+        }
         let lines = markdown.components(separatedBy: "\n")
         var inCodeBlock = false
         var codeBuffer: [String] = []

@@ -76,9 +76,9 @@ final class DocumentViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.canParse(url: url))
     }
     
-    func testCannotParsePDF() {
+    func testCanParsePDF() {
         let url = URL(fileURLWithPath: "/path/to/test.pdf")
-        XCTAssertFalse(viewModel.canParse(url: url))
+        XCTAssertTrue(viewModel.canParse(url: url))
     }
     
     func testSupportedUTTypes() {

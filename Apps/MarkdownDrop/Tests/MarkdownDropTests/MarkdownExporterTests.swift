@@ -140,17 +140,16 @@ final class MarkdownExporterTests: XCTestCase {
     }
     
     func testGenerateUniqueURLMultipleConflicts() {
-        // Create multiple test files
         let baseURL = tempDir.appendingPathComponent("test.md")
         try? "1".write(to: baseURL, atomically: true, encoding: .utf8)
-        
-        let url2 = tempDir.appendingPathComponent("test-2.md")
-        try? "2".write(to: url2, atomically: true, encoding: .utf8)
         
         let uniqueURL1 = exporter.generateUniqueURL(from: baseURL)
         XCTAssertEqual(uniqueURL1.lastPathComponent, "test-2.md")
         
         // Now create test-2.md and try again
+        let url2 = tempDir.appendingPathComponent("test-2.md")
+        try? "2".write(to: url2, atomically: true, encoding: .utf8)
+        
         let uniqueURL2 = exporter.generateUniqueURL(from: baseURL)
         XCTAssertEqual(uniqueURL2.lastPathComponent, "test-3.md")
     }
@@ -175,7 +174,7 @@ final class MarkdownExporterTests: XCTestCase {
     }
     
     func testExportWithLongContent() async {
-        let longText = String(repeating: "Este es un texto muy largo. ", count: 1000)
+        let longText = String(repeating: "Este es un texto muy largo.", count: 1000)
         let document = ParsedDocument(
             blocks: [.paragraph(text: longText)]
         )

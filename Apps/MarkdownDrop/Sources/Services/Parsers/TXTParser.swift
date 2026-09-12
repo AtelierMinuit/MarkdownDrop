@@ -116,9 +116,10 @@ final class TXTParser: DocumentParser {
                 continue
             }
             
-            // Check for list items
-            if let listItem = parseListItem(trimmed) {
-                blocks.append(listItem)
+            // Check for list items (a paragraph may contain several list lines)
+            let listItems = parseListLines(in: trimmed)
+            if !listItems.isEmpty {
+                blocks.append(contentsOf: listItems)
                 continue
             }
             
@@ -192,6 +193,24 @@ final class TXTParser: DocumentParser {
         }
         
         return nil
+    }
+    
+    private func parseListLines(in paragraph: String) -> [BlockType] {
+        let lines = paragraph.components(separatedBy: "\n")
+        var items: [BlockType] = []
+        var allLinesAreListItems = true
+        
+        for line in lines {
+            let lineTrimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if lineTrimmed.isEmpty { continue }
+            guard let item = parseListItem(lineTrimmed) else {
+                allLinesAreListItems = false
+                break
+            }
+            items.append(item)
+        }
+        
+        return allLinesAreListItems ? items : []
     }
 }
 

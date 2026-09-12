@@ -121,12 +121,15 @@ final class HTMLParser: DocumentParser {
             }
             
             // Try to parse each block element
-            if let block = parseBlockElement(trimmed) {
-                blocks.append(block)
+            let parsed = parseBlockElement(trimmed)
+            if !parsed.isEmpty {
+                blocks.append(contentsOf: parsed)
             } else {
-                // Fallback to paragraph
-                if !trimmed.isEmpty {
-                    blocks.append(.paragraph(text: cleanHTMLText(trimmed)))
+                // Fallback to paragraph (skip chunks that yield no text content,
+                // e.g. stray closing tags like </ul>, </ol>, </div>)
+                let cleaned = cleanHTMLText(trimmed)
+                if !cleaned.isEmpty {
+                    blocks.append(.paragraph(text: cleaned))
                 }
             }
         }
@@ -166,44 +169,26 @@ final class HTMLParser: DocumentParser {
     }
     
     private func splitByBlockElements(_ html: String) -> [String] {
-        // Split by block-level HTML elements
-        let blockElements = [
-            "<h1", "</h1",
-            "<h2", "</h2",
-            "<h3", "</h3",
-            "<h4", "</h4",
-            "<h5", "</h5",
-            "<h6", "</h6",
-            "<p", "</p",
-            "<div", "</div",
-            "<table", "</table",
-            "<tr", "</tr",
-            "<td", "</td",
-            "<th", "</th",
-            "<ul", "</ul",
-            "<ol", "</ol",
-            "<li", "</li",
-            "<blockquote", "</blockquote",
-            "<pre", "</pre",
-            "<code", "</code",
-            "<hr",
-            "<br",
-            "</body",
-            "</html"
+        // Closing tags and self-closing block elements. We split right after
+        // these so each chunk contains a complete block (opening + content + close).
+        let blockClosings = [
+            "</h1", "</h2", "</h3", "</h4", "</h5", "</h6",
+            "</p", "</div", "</table",
+            "</ul", "</ol", "</li", "</blockquote", "</pre", "</code",
+            "</body", "</html",
+            "<hr", "<br"
         ]
         
-        // Use a simple approach: split by closing tags of block elements
         var result: [String] = []
         var current = ""
         
         for char in html {
             current.append(char)
             
-            // Check if we've hit a block element closing
             if char == ">" {
                 let lowercased = current.lowercased()
-                for element in blockElements {
-                    if lowercased.hasSuffix(element.lowercased()) {
+                for element in blockClosings {
+                    if lowercased.hasSuffix(element.lowercased() + ">") {
                         result.append(current)
                         current = ""
                         break
@@ -224,52 +209,55 @@ final class HTMLParser: DocumentParser {
         
         // Check for headings
         if let heading = parseHeading(element) {
-            return heading
+            return [heading]
         }
         
-        // Check for tables
-        if parseTables, let table = parseTable(element) {
-            return table
+        // Check for tables (may emit multiple raw blocks)
+        if parseTables {
+            let tableBlocks = parseTable(element)
+            if !tableBlocks.isEmpty {
+                return tableBlocks
+            }
         }
         
         // Check for lists
         if parseLists, let listItem = parseListItem(element) {
-            return listItem
+            return [listItem]
         }
         
         // Check for blockquotes
         if parseBlockquotes, let blockquote = parseBlockquote(element) {
-            return blockquote
+            return [blockquote]
         }
         
         // Check for code blocks
         if parseCodeBlocks, let codeBlock = parseCodeBlock(element) {
-            return codeBlock
+            return [codeBlock]
         }
         
         // Check for horizontal rule
         if lowercased.contains("<hr") || lowercased.contains("</hr") {
-            return .horizontalRule
+            return [.horizontalRule]
         }
         
         // Check for paragraphs
         if lowercased.contains("<p") || lowercased.contains("</p") {
             let text = extractTextContent(from: element)
-            return .paragraph(text: cleanHTMLText(text))
+            return [.paragraph(text: cleanHTMLText(text))]
         }
         
         // Check for divs
         if lowercased.contains("<div") || lowercased.contains("</div") {
             let text = extractTextContent(from: element)
-            return .paragraph(text: cleanHTMLText(text))
+            return [.paragraph(text: cleanHTMLText(text))]
         }
         
         // Check for line breaks
         if lowercased.contains("<br") {
-            return .raw(text: "\n")
+            return [.raw(text: "\n")]
         }
         
-        return nil
+        return []
     }
     
     private func parseHeading(_ element: String) -> BlockType? {
@@ -292,11 +280,11 @@ final class HTMLParser: DocumentParser {
         return nil
     }
     
-    private func parseTable(_ element: String) -> BlockType? {
+    private func parseTable(_ element: String) -> [BlockType] {
         // Extract table rows
         let rowPattern = "<tr[^>]*>(.*?)</tr>"
         guard let rowRegex = try? NSRegularExpression(pattern: rowPattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
-            return nil
+            return []
         }
         
         let rowMatches = rowRegex.matches(in: element, range: NSRange(element.startIndex..., in: element))
@@ -318,8 +306,8 @@ final class HTMLParser: DocumentParser {
             }
         }
         
-        // If we have at least 2 rows with at least 1 cell each, create a table
-        guard rows.count >= 1 else { return nil }
+        // If we have at least 1 row with at least 1 cell, create a table
+        guard rows.count >= 1 else { return [] }
         
         // Create Markdown table blocks
         var tableBlocks: [BlockType] = []
@@ -341,8 +329,7 @@ final class HTMLParser: DocumentParser {
         // Add empty line after table
         tableBlocks.append(.raw(text: ""))
         
-        // Return the first block (we'll add them all)
-        return tableBlocks.first
+        return tableBlocks
     }
     
     private func parseTableCells(from rowContent: String) -> [String] {
