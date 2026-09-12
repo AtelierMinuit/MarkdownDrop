@@ -44,9 +44,9 @@ final class MarkdownExporter {
                 fileName = generator(document, index)
             } else {
                 let baseName = document.metadata.fileName
-                let extensionRange = baseName.range(of: ".\\(document.metadata.fileExtension)", options: .backwards)
+                let extensionRange = baseName.range(of: ".\(document.metadata.fileExtension)", options: .backwards)
                 let base = extensionRange != nil ? String(baseName[..<extensionRange!.lowerBound]) : baseName
-                fileName = "\\(base).md"
+                fileName = "\(base).md"
             }
             
             let destinationURL = destinationDirectory.appendingPathComponent(fileName)
@@ -113,9 +113,9 @@ final class MarkdownExporter {
     /// - Returns: A URL for the output file
     func generateOutputURL(for sourceURL: URL, in destinationDirectory: URL) -> URL {
         let fileName = sourceURL.lastPathComponent
-        let extensionRange = fileName.range(of: ".\\(sourceURL.pathExtension)", options: .backwards)
+        let extensionRange = fileName.range(of: ".\(sourceURL.pathExtension)", options: .backwards)
         let baseName = extensionRange != nil ? String(fileName[..<extensionRange!.lowerBound]) : fileName
-        return destinationDirectory.appendingPathComponent("\\(baseName).md")
+        return destinationDirectory.appendingPathComponent("\(baseName).md")
     }
     
     /// Generate a unique URL if the original already exists
@@ -132,7 +132,7 @@ final class MarkdownExporter {
         let baseName = extensionRange != nil ? String(fileName[..<extensionRange!.lowerBound]) : fileName
         
         while FileManager.default.fileExists(atPath: newURL.path) {
-            let newFileName = "\\(baseName)-\(counter).md"
+            let newFileName = "\(baseName)-\(counter).md"
             newURL = directory.appendingPathComponent(newFileName)
             counter += 1
         }

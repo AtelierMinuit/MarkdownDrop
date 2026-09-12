@@ -222,9 +222,9 @@ enum MarkdownRenderer {
                 var bullet = AttributedString("•  ")
                 bullet.foregroundColor = .secondary
                 result += bullet + inlineStyled(String(line.dropFirst(2))) + "\n"
-            } else if let _ = try? NSRegularExpression(pattern: "^\\d+\\. ") {
-                let range = (line as NSString).range(of: "^\\d+\\. ")
-                let prefix = (line as NSString).substring(with: range)
+            } else if let regex = try? NSRegularExpression(pattern: "^\\d+\\. "),
+                      let match = regex.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)) {
+                let prefix = (line as NSString).substring(with: match.range)
                 var p = AttributedString(prefix)
                 p.foregroundColor = .secondary
                 result += p + inlineStyled(String(line.dropFirst(prefix.count))) + "\n"
