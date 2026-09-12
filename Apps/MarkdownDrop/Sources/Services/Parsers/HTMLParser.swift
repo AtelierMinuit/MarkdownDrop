@@ -204,7 +204,7 @@ final class HTMLParser: DocumentParser {
         return result
     }
     
-    private func parseBlockElement(_ element: String) -> BlockType? {
+    private func parseBlockElement(_ element: String) -> [BlockType] {
         let lowercased = element.lowercased()
         
         // Check for headings
@@ -289,7 +289,7 @@ final class HTMLParser: DocumentParser {
         
         let rowMatches = rowRegex.matches(in: element, range: NSRange(element.startIndex..., in: element))
         
-        guard !rowMatches.isEmpty else { return nil }
+        guard !rowMatches.isEmpty else { return [] }
         
         // Parse each row
         var rows: [[String]] = []
