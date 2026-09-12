@@ -235,7 +235,7 @@ struct DenoiseImageProcessor: ImageProcessor {
         }
         
         filter.setValue(ciImage, forKey: kCIInputImageKey)
-        filter.setValue(noiseReductionAmount, forKey: kCIInputNoiseLevelKey)
+        filter.setValue(noiseReductionAmount, forKey: "inputNoiseLevel")
         filter.setValue(sharpness, forKey: kCIInputSharpnessKey)
         
         guard let outputImage = filter.outputImage else {
