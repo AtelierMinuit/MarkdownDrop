@@ -75,6 +75,6 @@ final class DesignSystemTests: XCTestCase {
         }
         let item = vm.fileItems[0]
         vm.retryFile(item)
-        XCTAssertEqual(item.state, .pending)
+        XCTAssertEqual(vm.fileItems[0].state, .pending)
     }
 }

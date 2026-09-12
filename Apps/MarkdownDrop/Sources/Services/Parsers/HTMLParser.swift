@@ -127,15 +127,15 @@ final class HTMLParser: DocumentParser {
             } else {
                 // Fallback to paragraph (skip chunks that yield no text content,
                 // e.g. stray closing tags like </ul>, </ol>, </div>)
-                let cleaned = cleanHTMLText(trimmed)
-                if !cleaned.isEmpty {
-                    blocks.append(.paragraph(text: cleaned))
+                let text = cleanHTMLText(extractTextContent(from: trimmed))
+                if !text.isEmpty {
+                    blocks.append(.paragraph(text: text))
                 }
             }
         }
         
         // Post-process: combine adjacent paragraphs
-        return combineAdjacentParagraphs(blocks)
+        return blocks
     }
     
     private func removeComments(from html: String) -> String {
@@ -174,7 +174,7 @@ final class HTMLParser: DocumentParser {
         let blockClosings = [
             "</h1", "</h2", "</h3", "</h4", "</h5", "</h6",
             "</p", "</div", "</table",
-            "</ul", "</ol", "</li", "</blockquote", "</pre", "</code",
+            "</ul", "</ol", "</blockquote", "</pre", "</code",
             "</body", "</html",
             "<hr", "<br"
         ]
@@ -220,9 +220,12 @@ final class HTMLParser: DocumentParser {
             }
         }
         
-        // Check for lists
-        if parseLists, let listItem = parseListItem(element) {
-            return [listItem]
+        // Check for lists (may emit multiple list item blocks)
+        if parseLists {
+            let listItems = parseList(element)
+            if !listItems.isEmpty {
+                return listItems
+            }
         }
         
         // Check for blockquotes
@@ -350,20 +353,29 @@ final class HTMLParser: DocumentParser {
         }
     }
     
-    private func parseListItem(_ element: String) -> BlockType? {
+    private func parseList(_ element: String) -> [BlockType] {
         let lowercased = element.lowercased()
+        guard lowercased.contains("<li") else { return [] }
         
-        // Check for list items
-        if lowercased.contains("<li") || lowercased.contains("</li") {
-            let text = extractTextContent(from: element)
-            
-            // Check if parent is ordered list
-            let isOrdered = lowercased.contains("<ol") || lowercased.contains("</ol")
-            
-            return .listItem(text: cleanHTMLText(text), isOrdered: isOrdered)
+        // Determine list ordering from the enclosing list tags
+        let isOrdered = lowercased.contains("<ol") || lowercased.contains("</ol")
+        
+        // Extract each <li>...</li> entry
+        let itemPattern = "<li[^>]*>(.*?)</li>"
+        guard let itemRegex = try? NSRegularExpression(pattern: itemPattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
+            return []
         }
         
-        return nil
+        var items: [BlockType] = []
+        let matches = itemRegex.matches(in: element, range: NSRange(element.startIndex..., in: element))
+        for match in matches {
+            let contentRange = match.range(at: 1)
+            guard let swiftRange = Range(contentRange, in: element) else { continue }
+            let text = cleanHTMLText(extractTextContent(from: String(element[swiftRange])))
+            items.append(.listItem(text: text, isOrdered: isOrdered))
+        }
+        
+        return items
     }
     
     private func parseBlockquote(_ element: String) -> BlockType? {
@@ -381,7 +393,7 @@ final class HTMLParser: DocumentParser {
         let lowercased = element.lowercased()
         
         // Check for <pre><code>...</code></pre>
-        if lowercased.contains("<pre") || lowercased.contains("</pre") {
+        if lowercased.contains("<pre") {
             let text = extractTextContent(from: element)
             
             // Try to extract language from class
@@ -394,7 +406,7 @@ final class HTMLParser: DocumentParser {
         }
         
         // Check for inline <code>...</code>
-        if lowercased.contains("<code") || lowercased.contains("</code") {
+        if lowercased.contains("<code") {
             let text = extractTextContent(from: element)
             return .code(text: text, language: nil)
         }
@@ -509,34 +521,6 @@ final class HTMLParser: DocumentParser {
                 result = result.replacingOccurrences(of: full, with: String(scalar))
             }
         }
-        return result
-    }
-    
-    private func combineAdjacentParagraphs(_ blocks: [BlockType]) -> [BlockType] {
-        var result: [BlockType] = []
-        var previousParagraph: String? = nil
-        
-        for block in blocks {
-            switch block {
-            case .paragraph(let text):
-                if let previous = previousParagraph {
-                    previousParagraph = previous + "\n\n" + text
-                } else {
-                    previousParagraph = text
-                }
-            default:
-                if let previous = previousParagraph {
-                    result.append(.paragraph(text: previous))
-                    previousParagraph = nil
-                }
-                result.append(block)
-            }
-        }
-        
-        if let previous = previousParagraph {
-            result.append(.paragraph(text: previous))
-        }
-        
         return result
     }
 }
