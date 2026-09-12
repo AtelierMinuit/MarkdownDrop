@@ -231,6 +231,25 @@ final class DocumentViewModel: ObservableObject {
             selectedFileItem = nil
         }
     }
+
+    /// Copy the file system path of a file item to the clipboard.
+    func copyFilePath(_ fileItem: FileItem) {
+        let path = fileItem.url.path
+        ClipboardManager.shared.copyToClipboard(path)
+    }
+
+    /// Retry processing a file that previously failed or was incompatible.
+    func retryFile(_ fileItem: FileItem) {
+        guard let index = fileItems.firstIndex(where: { $0.id == fileItem.id }) else { return }
+        fileItems[index].state = .pending
+        let item = fileItems[index]
+        Task { await processFileItem(item) }
+    }
+
+    /// Clear the last error message shown to the user.
+    func dismissError() {
+        errorMessage = nil
+    }
     
     // MARK: - Private Methods
     

@@ -115,6 +115,25 @@ MarkdownDrop/
    swift build -c release
    ```
 
+## Diseño y UX (v1.4+)
+
+La interfaz se rediseña siguiendo las HIG de macOS con SwiftUI nativo:
+
+- **`NavigationSplitView`** nativo (sidebar + detalle) en lugar de un split artesanal.
+- **Toolbar único** con acciones centralizadas y atajos de teclado: ⌘O abrir, ⌘S guardar, ⌘C copiar, ⌘⇧R procesar todo, ⌘⇧C copiar todo, ⌘⌫ limpiar.
+- **Menú de app** con `Commands` para Abrir, Procesar todo, Copiar todo y Limpiar lista.
+- **Preferencias (⌘,)** con pestañas General / OCR / Exportación, persistentes vía `@AppStorage`.
+- **Vista previa** con conmutador Fuente ↔ Render (resaltado ligero con `AttributedString` nativo, sin dependencias).
+- **Estados vacíos, de error e incompatibles** accionables (Reintentar / Quitar) y un **banner de error** visible (antes silencioso).
+- **Feedback visual de drag-over** al arrastrar archivos.
+- **Menús contextuales funcionales** en cada archivo (Copiar ruta / Reintentar / Eliminar).
+- **Sistema de diseño** centralizado en `Sources/DesignSystem/AppDesign.swift` (tokens de color, espaciado y componentes reutilizables).
+- **Accesibilidad**: `accessibilityLabel`/`accessibilityValue` en filas, iconos y botones.
+- **Tema claro/oscuro** con `preferredColorScheme` y colores semánticos adaptativos.
+- **i18n** preparado con `Localizable.strings` (ES base; las cadenas usan `NSLocalizedString`).
+
+La auditoría detallada de UX está en [`DESIGN_AUDIT.md`](DESIGN_AUDIT.md).
+
 ## Uso
 
 ### Arrastre y suelta

@@ -1,0 +1,105 @@
+/* MarkdownDrop — Cadenas de interfaz (Español, idioma base) */
+
+/* Estados de documento */
+"status.pending" = "Pendiente";
+"status.processing" = "Procesando…";
+"status.converted" = "Convertido";
+"status.incompatible" = "No compatible";
+"status.error" = "Error";
+"status.pending.short" = "En cola";
+"status.processing.short" = "Procesando…";
+"status.converted.short" = "Convertido";
+"status.incompatible.short" = "No compatible";
+"status.error.short" = "Error";
+
+/* App / navegación */
+"app.title" = "Documentos";
+"app.subtitle.empty" = "Arrastra documentos para convertir a Markdown";
+"app.subtitle.count" = "%d documento(s)";
+
+/* Toolbar */
+"toolbar.open" = "Abrir";
+"toolbar.copyAll" = "Copiar todo";
+"toolbar.processAll" = "Procesar todo";
+"toolbar.cancel" = "Cancelar";
+"toolbar.copy" = "Copiar Markdown";
+"toolbar.save" = "Guardar como…";
+"toolbar.more" = "Más acciones";
+"toolbar.exportAllFile" = "Exportar todo a un archivo";
+"toolbar.saveAllFolder" = "Guardar todo en carpeta";
+
+/* Sidebar */
+"sidebar.empty.title" = "Sin documentos";
+"sidebar.empty.message" = "Arrastra archivos aquí o usa ⌘O";
+"sidebar.clearAll" = "Limpiar todo";
+"sidebar.cancelBatch" = "Cancelar procesamiento";
+"sidebar.processAll" = "Procesar todo";
+
+/* Detail */
+"detail.empty.title" = "Arrastra documentos aquí";
+"detail.empty.message" = "Soportado: TXT, HTML, PDF, DOCX, Imágenes";
+"detail.empty.action" = "Seleccionar archivos…";
+
+/* Preview */
+"preview.mode.source" = "Fuente";
+"preview.mode.rendered" = "Render";
+"preview.mode.picker.a11y" = "Modo de vista previa";
+"preview.empty.title" = "Sin contenido";
+"preview.empty.message" = "El documento no generó contenido Markdown.";
+"preview.pending.title" = "En cola";
+"preview.pending.message" = "El archivo está esperando a ser procesado.";
+"preview.incompatible.title" = "Formato no compatible";
+"preview.incompatible.message" = "Soportado: TXT, HTML, PDF, DOCX, Imágenes";
+"preview.error.title" = "No se pudo procesar";
+"preview.error.retry" = "Reintentar";
+"preview.error.remove" = "Quitar";
+
+/* Fila de archivo */
+"row.retry" = "Reintentar";
+"row.copyPath" = "Copiar ruta";
+"row.remove" = "Eliminar";
+
+/* Error banner */
+"error.banner.a11y" = "Error";
+"error.banner.dismiss" = "Cerrar aviso";
+
+/* Batch */
+"batch.progress" = "Procesando %d/%d archivos";
+
+/* Comandos de app */
+"cmd.open" = "Abrir archivos…";
+"cmd.processAll" = "Procesar todo";
+"cmd.copyAll" = "Copiar todo";
+"cmd.clearAll" = "Limpiar lista";
+
+/* Settings */
+"settings.tab.general" = "General";
+"settings.tab.ocr" = "OCR";
+"settings.tab.export" = "Exportación";
+"settings.general.appearance" = "Apariencia";
+"settings.general.theme" = "Tema";
+"settings.general.behavior" = "Comportamiento";
+"settings.general.confirmClear" = "Confirmar antes de limpiar la lista";
+"settings.general.showInDock" = "Mostrar en el Dock";
+"settings.general.reset" = "Restablecer valores predeterminados";
+"settings.general.reset.hint" = "Vuelve todas las preferencias a sus valores iniciales";
+"settings.ocr.recognition" = "Reconocimiento";
+"settings.ocr.preset" = "Preset";
+"settings.ocr.options" = "Opciones";
+"settings.ocr.correction" = "Corrección de lenguaje";
+"settings.ocr.timeout" = "Tiempo límite: %.0f s";
+"settings.ocr.timeoutLabel" = "Tiempo límite";
+"settings.export.format" = "Formato por defecto";
+"settings.export.default" = "Formato";
+"settings.export.behavior" = "Comportamiento";
+"settings.export.rememberFolder" = "Recordar última carpeta de destino";
+
+/* Formatos de exportación */
+"export.format.markdown" = "Markdown (.md)";
+"export.format.pdf" = "PDF (.pdf)";
+"export.format.docx" = "Word (.docx)";
+
+/* Temas */
+"theme.system" = "Automático";
+"theme.light" = "Claro";
+"theme.dark" = "Oscuro";
