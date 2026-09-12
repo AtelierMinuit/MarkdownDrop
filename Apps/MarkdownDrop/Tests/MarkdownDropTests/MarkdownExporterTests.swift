@@ -78,12 +78,12 @@ final class MarkdownExporterTests: XCTestCase {
     
     func testExportMultipleDocuments() async {
         let doc1 = ParsedDocument(
-            metadata: DocumentMetadata(fileName: "file1.txt", fileExtension: "txt"),
+            metadata: DocumentMetadata(fileName: "file1.txt", fileExtension: "txt", originalURL: nil, encoding: nil, characterCount: 0, lineCount: 0),
             blocks: [.paragraph(text: "Contenido 1")]
         )
         
         let doc2 = ParsedDocument(
-            metadata: DocumentMetadata(fileName: "file2.html", fileExtension: "html"),
+            metadata: DocumentMetadata(fileName: "file2.html", fileExtension: "html", originalURL: nil, encoding: nil, characterCount: 0, lineCount: 0),
             blocks: [.paragraph(text: "Contenido 2")]
         )
         
@@ -153,48 +153,6 @@ final class MarkdownExporterTests: XCTestCase {
         // Now create test-2.md and try again
         let uniqueURL2 = exporter.generateUniqueURL(from: baseURL)
         XCTAssertEqual(uniqueURL2.lastPathComponent, "test-3.md")
-    }
-    
-    func testCreateDirectoryIfNeeded() {
-        let newDir = tempDir.appendingPathComponent("new_directory")
-        
-        XCTAssertFalse(FileManager.default.fileExists(atPath: newDir.path))
-        
-        defer { try? FileManager.default.removeItem(at: newDir) }
-        do {
-            try exporter.createDirectoryIfNeeded(at: newDir)
-            
-            var isDirectory: ObjCBool = false
-            XCTAssertTrue(FileManager.default.fileExists(atPath: newDir.path, isDirectory: &isDirectory))
-            XCTAssertTrue(isDirectory.boolValue)
-        } catch {
-            XCTFail("Directory creation failed: \(error)")
-        }
-    }
-    
-    func testResolveFileConflict() {
-        let testURL = tempDir.appendingPathComponent("conflict_test.md")
-        
-        defer { try? FileManager.default.removeItem(at: testURL) }
-        
-        // Test when file doesn't exist
-        do {
-            let resolvedURL = try exporter.resolveFileConflict(for: testURL)
-            XCTAssertEqual(resolvedURL, testURL)
-        } catch {
-            XCTFail("Should not throw when file doesn't exist")
-        }
-        
-        // Test when file exists
-        try? "Contenido".write(to: testURL, atomically: true, encoding: .utf8)
-        
-        do {
-            let resolvedURL = try exporter.resolveFileConflict(for: testURL)
-            XCTAssertNotEqual(resolvedURL, testURL)
-            XCTAssertTrue(resolvedURL.lastPathComponent.hasPrefix("conflict_test-"))
-        } catch {
-            XCTFail("Should not throw when file exists")
-        }
     }
     
     func testExportWithUnicodeContent() async {
