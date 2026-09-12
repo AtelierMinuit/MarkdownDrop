@@ -44,7 +44,7 @@ struct MarkdownDropApp: App {
             .keyboardShortcut("c", modifiers: [.command, .shift])
         }
 
-        CommandGroup(after: .window) {
+        CommandGroup(after: .windowList) {
             Button(NSLocalizedString("cmd.clearAll", value: "Limpiar lista", comment: "Comando limpiar todo")) {
                 NotificationCenter.default.post(name: .clearAllCommand, object: nil)
             }
