@@ -1,4 +1,5 @@
 import XCTest
+import Vision
 @testable import MarkdownDrop
 
 final class OCRConfigurationTests: XCTestCase {

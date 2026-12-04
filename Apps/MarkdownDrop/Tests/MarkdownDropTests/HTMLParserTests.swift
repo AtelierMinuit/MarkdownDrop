@@ -3,7 +3,7 @@ import XCTest
 
 final class HTMLParserTests: XCTestCase {
     
-    private let testBundle = Bundle(for: type(of: self))
+    private let testBundle = Bundle.module
     private var parser: HTMLParser!
     
     override func setUp() {
@@ -300,6 +300,26 @@ final class HTMLParserTests: XCTestCase {
         } else {
             XCTFail("Expected paragraph block")
         }
+    }
+    
+    func testParseHexEntities() async throws {
+        let html = "<p>Test &#x2014; and &#x2019;</p>"
+        let document = try await parseHTML(html)
+        
+        XCTAssertEqual(document.blocks.count, 1)
+        if case .paragraph(let text) = document.blocks[0] {
+            XCTAssertTrue(text.contains("—"))
+            XCTAssertTrue(text.contains("'"))
+        } else {
+            XCTFail("Expected paragraph block")
+        }
+    }
+    
+    func testDecodingHTMLEntitiesExtension() {
+        XCTAssertEqual("a &#8212; b".decodingHTMLEntities(), "a — b")
+        XCTAssertEqual("a &#x2019; b".decodingHTMLEntities(), "a ' b")
+        XCTAssertEqual("a &nbsp; b".decodingHTMLEntities(), "a   b")
+        XCTAssertEqual("a &amp; b".decodingHTMLEntities(), "a & b")
     }
     
     // MARK: - Comment Tests

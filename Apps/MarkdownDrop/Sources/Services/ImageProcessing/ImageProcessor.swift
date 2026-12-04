@@ -234,9 +234,9 @@ struct DenoiseImageProcessor: ImageProcessor {
             return image
         }
         
-        filter.setValue(ciImage, forKey: kCIInputImageKey)
-        filter.setValue(noiseReductionAmount, forKey: kCIInputNoiseLevelKey)
-        filter.setValue(sharpness, forKey: kCIInputSharpnessKey)
+        filter.setValue(ciImage, forKey: "inputImage")
+        filter.setValue(noiseReductionAmount, forKey: "inputNoiseLevel")
+        filter.setValue(sharpness, forKey: "inputSharpness")
         
         guard let outputImage = filter.outputImage else {
             return image
@@ -292,7 +292,7 @@ struct ChainedImageProcessor: ImageProcessor {
 // MARK: - Image Processing Presets
 
 /// Predefined processing pipelines for different use cases
-enum ImageProcessingPreset: CaseIterable {
+enum ImageProcessingPreset: CaseIterable, Codable {
     case none
     case standard
     case highQuality

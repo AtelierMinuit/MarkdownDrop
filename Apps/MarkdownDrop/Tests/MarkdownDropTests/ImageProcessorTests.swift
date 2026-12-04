@@ -1,23 +1,22 @@
 import XCTest
+import AppKit
 @testable import MarkdownDrop
 
 final class ImageProcessorTests: XCTestCase {
     
     // MARK: - Test Setup
     
-    private let testBundle = Bundle(for: type(of: self))
     private var tempImageURL: URL!
     
     override func setUp() {
         super.setUp()
         
-        // Create a temporary test image (1x1 pixel)
         let size = NSSize(width: 100, height: 100)
         let image = NSImage(size: size, flipped: false, drawingHandler: { _ in
             NSColor.white.setFill()
-            NSRect.fill(NSMakeRect(0, 0, size.width, size.height))
+            NSMakeRect(0, 0, size.width, size.height).fill()
             NSColor.black.setFill()
-            NSRect.fill(NSMakeRect(10, 10, size.width - 20, size.height - 20))
+            NSMakeRect(10, 10, size.width - 20, size.height - 20).fill()
             return true
         })
         
@@ -65,7 +64,7 @@ final class ImageProcessorTests: XCTestCase {
         let size = NSSize(width: 100, height: 100)
         let inputImage = NSImage(size: size, flipped: false, drawingHandler: { _ in
             NSColor.red.setFill()
-            NSRect.fill(NSMakeRect(0, 0, size.width, size.height))
+            NSMakeRect(0, 0, size.width, size.height).fill()
             return true
         })
         

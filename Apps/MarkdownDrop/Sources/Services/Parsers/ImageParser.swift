@@ -92,8 +92,8 @@ final class ImageParser: DocumentParser {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -101,13 +101,13 @@ final class ImageParser: DocumentParser {
     }
     
     func parse(_ url: URL) async throws -> ParsedDocument {
-        let securityScopedURL = try url.startAccessingSecurityScopedResource()
-        defer { url.stopAccessingSecurityScopedResource() }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
         
         do {
             // Load the image
-            guard let image = NSImage(contentsOf: securityScopedURL) else {
-                throw OCRParsingError.imageLoadFailed(url)
+            guard let image = NSImage(contentsOf: url) else {
+                throw OCRParsingError.imageLoadFailed(url, nil)
             }
             
             // Process the image to improve OCR results
@@ -146,22 +146,7 @@ final class ImageParser: DocumentParser {
     /// Perform OCR on the given image
     private func performOCR(on cgImage: CGImage, url: URL) async throws -> (String, [VNRecognizedTextObservation]) {
         // Create a text recognition request
-        let request = VNRecognizeTextRequest { request, error in
-            if let error = error {
-                throw OCRParsingError.ocrFailed(url, error)
-            }
-            
-            guard let observations = request.results as? [VNRecognizedTextObservation] else {
-                throw OCRParsingError.noTextDetected(url)
-            }
-            
-            // Extract all text
-            let extractedText = observations.compactMap { observation in
-                observation.topCandidates(1).first?.string
-            }.joined(separator: "\n")
-            
-            return (extractedText, observations)
-        }
+        let request = VNRecognizeTextRequest()
         
         // Configure the request
         request.recognitionLevel = recognitionLevel
@@ -174,10 +159,24 @@ final class ImageParser: DocumentParser {
         
         // Perform the request asynchronously
         return try await withCheckedThrowingContinuation { continuation in
-            do {
-                try handler.perform([request])
-            } catch {
-                continuation.resume(throwing: error)
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try handler.perform([request])
+                    
+                    guard let observations = request.results as? [VNRecognizedTextObservation] else {
+                        continuation.resume(throwing: OCRParsingError.noTextDetected(url))
+                        return
+                    }
+                    
+                    // Extract all text
+                    let extractedText = observations.compactMap { observation in
+                        observation.topCandidates(1).first?.string
+                    }.joined(separator: "\n")
+                    
+                    continuation.resume(returning: (extractedText, observations))
+                } catch {
+                    continuation.resume(throwing: OCRParsingError.ocrFailed(url, error))
+                }
             }
         }
     }
@@ -558,140 +557,5 @@ enum OCRParsingError: Error {
         case .unsupportedImageFormat(let url):
             return "Unsupported image format: \(url.path)"
         }
-    }
-}
-
-// MARK: - Image Processing Protocol
-
-/// Protocol for image processing operations
-protocol ImageProcessor {
-    /// Process an image to improve OCR results
-    /// - Parameter image: The input image (NSImage)
-    /// - Returns: The processed image (NSImage)
-    func process(image: NSImage) async throws -> NSImage
-}
-
-/// Default image processor (no processing)
-struct PassthroughImageProcessor: ImageProcessor {
-    func process(image: NSImage) async throws -> NSImage {
-        return image
-    }
-}
-
-// MARK: - Image Processing Presets
-
-/// Predefined processing pipelines for different use cases
-enum ImageProcessingPreset: CaseIterable {
-    case none
-    case standard
-    case highQuality
-    case lowLight
-    case handwritten
-    case printedText
-    case document
-    
-    /// Create the appropriate processor for this preset
-    func createProcessor() -> ImageProcessor {
-        switch self {
-        case .none:
-            return PassthroughImageProcessor()
-            
-        case .standard:
-            // Good balance of speed and quality for general use
-            return ChainedImageProcessor(processors: [
-                OrientationCorrectionProcessor(),
-                DenoiseImageProcessor(noiseReductionAmount: 0.01, sharpness: 0.4),
-                ContrastEnhancementProcessor(contrastAmount: 1.3, brightnessAdjustment: 0.0, saturation: 0.0)
-            ])
-            
-        case .highQuality:
-            // Best quality, slower processing for high-resolution images
-            return ChainedImageProcessor(processors: [
-                OrientationCorrectionProcessor(),
-                DenoiseImageProcessor(noiseReductionAmount: 0.02, sharpness: 0.3),
-                GrayscaleImageProcessor(),
-                ContrastEnhancementProcessor(contrastAmount: 1.5, brightnessAdjustment: 0.0, saturation: 0.0),
-                SharpenImageProcessor(radius: 1.5, intensity: 0.7)
-            ])
-            
-        case .lowLight:
-            // For images with poor lighting conditions
-            return ChainedImageProcessor(processors: [
-                OrientationCorrectionProcessor(),
-                DenoiseImageProcessor(noiseReductionAmount: 0.03, sharpness: 0.3),
-                ContrastEnhancementProcessor(contrastAmount: 1.8, brightnessAdjustment: 0.1, saturation: 0.0),
-                SharpenImageProcessor(radius: 2.0, intensity: 0.8)
-            ])
-            
-        case .handwritten:
-            // For handwritten text recognition
-            return ChainedImageProcessor(processors: [
-                OrientationCorrectionProcessor(),
-                DenoiseImageProcessor(noiseReductionAmount: 0.01, sharpness: 0.5),
-                ContrastEnhancementProcessor(contrastAmount: 1.4, brightnessAdjustment: 0.0, saturation: 0.0),
-                SharpenImageProcessor(radius: 1.0, intensity: 0.6)
-            ])
-            
-        case .printedText:
-            // For printed documents
-            return ChainedImageProcessor(processors: [
-                OrientationCorrectionProcessor(),
-                GrayscaleImageProcessor(),
-                DenoiseImageProcessor(noiseReductionAmount: 0.01, sharpness: 0.5),
-                ContrastEnhancementProcessor(contrastAmount: 2.0, brightnessAdjustment: 0.0, saturation: 0.0),
-                SharpenImageProcessor(radius: 1.0, intensity: 0.5)
-            ])
-            
-        case .document:
-            // Optimized for document images (scans, photos of documents)
-            return ChainedImageProcessor(processors: [
-                OrientationCorrectionProcessor(),
-                GrayscaleImageProcessor(),
-                BinarizationProcessor(threshold: 0.5),
-                SharpenImageProcessor(radius: 0.5, intensity: 0.3)
-            ])
-        }
-    }
-    
-    /// Get all available presets
-    static var allCases: [ImageProcessingPreset] {
-        return [.none, .standard, .highQuality, .lowLight, .handwritten, .printedText, .document]
-    }
-    
-    /// Get preset by name
-    static func fromString(_ name: String) -> ImageProcessingPreset {
-        switch name.lowercased() {
-        case "none": return .none
-        case "standard": return .standard
-        case "highquality", "high_quality": return .highQuality
-        case "lowlight", "low_light": return .lowLight
-        case "handwritten": return .handwritten
-        case "printedtext", "printed_text": return .printedText
-        case "document": return .document
-        default: return .standard
-        }
-    }
-}
-
-// MARK: - Chained Image Processor
-
-/// Combines multiple image processors into a processing pipeline
-struct ChainedImageProcessor: ImageProcessor {
-    private let processors: [ImageProcessor]
-    
-    /// Initialize with an array of processors
-    /// - Parameter processors: Array of processors to apply in sequence
-    init(processors: [ImageProcessor]) {
-        self.processors = processors
-    }
-    
-    func process(image: NSImage) async throws -> NSImage {
-        var result = image
-        
-        for processor in processors {
-            result = try await processor.process(image: result)
-        }
-        
-        return result
     }
 }

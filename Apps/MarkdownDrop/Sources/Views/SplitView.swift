@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// A simple horizontal split view for macOS
 struct SplitView<Left: View, Right: View>: View {
@@ -25,7 +26,13 @@ struct SplitView<Left: View, Right: View>: View {
                 Rectangle()
                     .fill(Color.gray.opacity(0.3))
                     .frame(width: 1)
-                    .cursor(.resizeLeftRight)
+                    .onHover { hovering in
+                        if hovering {
+                            NSCursor.resizeLeftRight.set()
+                        } else {
+                            NSCursor.arrow.set()
+                        }
+                    }
                     .gesture(
                         DragGesture()
                             .onChanged { value in

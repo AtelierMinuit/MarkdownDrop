@@ -15,10 +15,10 @@ enum BlockType: Equatable {
 struct DocumentMetadata: Equatable {
     var fileName: String
     var fileExtension: String
-    var originalURL: URL?
-    var encoding: String?
-    var characterCount: Int
-    var lineCount: Int
+    var originalURL: URL? = nil
+    var encoding: String? = nil
+    var characterCount: Int = 0
+    var lineCount: Int = 0
 }
 
 /// A parsed document containing structured content blocks
@@ -89,7 +89,7 @@ enum DocumentProcessingStatus {
 }
 
 /// A file item in the UI
-struct FileItem: Identifiable, Equatable {
+struct FileItem: Identifiable, Equatable, Hashable {
     let id: UUID
     let url: URL
     let fileName: String
@@ -102,5 +102,13 @@ struct FileItem: Identifiable, Equatable {
         self.fileName = url.lastPathComponent
         self.fileExtension = url.pathExtension.lowercased()
         self.state = state
+    }
+    
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+    
+    static func == (lhs: FileItem, rhs: FileItem) -> Bool {
+        lhs.id == rhs.id && lhs.state == rhs.state
     }
 }

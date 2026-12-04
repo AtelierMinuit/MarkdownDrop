@@ -21,8 +21,8 @@ final class PDFParser: DocumentParser {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -30,13 +30,12 @@ final class PDFParser: DocumentParser {
     }
     
     func parse(_ url: URL) async throws -> ParsedDocument {
-        // Use security-scoped access if needed
-        let securityScopedURL = try url.startAccessingSecurityScopedResource()
-        defer { url.stopAccessingSecurityScopedResource() }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
         
         do {
             // Load PDF document
-            guard let pdfDocument = PDFDocument(url: securityScopedURL) else {
+            guard let pdfDocument = PDFDocument(url: url) else {
                 throw ParsingError.unsupportedFormat(url)
             }
             
@@ -97,15 +96,6 @@ final class PDFParser: DocumentParser {
         let rawText = extractText(from: page)
         pageText = rawText
         
-        // Try to detect tables first (before other structure)
-        if detectTables {
-            if let tableBlocks = detectTables(on: page) {
-                pageBlocks.append(contentsOf: tableBlocks)
-                // Remove table text from raw text to avoid duplication
-                pageText = removeTableText(from: rawText, tableBlocks: tableBlocks)
-            }
-        }
-        
         // Extract structure from remaining text
         let textBlocks = extractBlocks(from: page, pageText: pageText)
         pageBlocks.append(contentsOf: textBlocks)
@@ -120,14 +110,12 @@ final class PDFParser: DocumentParser {
         }
         
         // Fallback: extract text from selections
-        var fullText = ""
-        for selection in page.selections {
-            if let text = selection.string {
-                fullText += text + "\n"
-            }
+        let fullSelection = page.selection(for: page.bounds(for: .mediaBox))
+        if let text = fullSelection?.string {
+            return cleanPDFText(text)
         }
         
-        return cleanPDFText(fullText)
+        return ""
     }
     
     private func cleanPDFText(_ text: String) -> String {
@@ -146,132 +134,6 @@ final class PDFParser: DocumentParser {
         return result
     }
     
-    // MARK: - Table Detection
-    
-    /// Detect tables on a PDF page
-    private func detectTables(on page: PDFPage) -> [BlockType]? {
-        // Get all text selections with their bounding boxes
-        guard let selections = page.selections as? [PDFSelection] else {
-            return nil
-        }
-        
-        // Group selections by their approximate Y positions (rows)
-        let rows = groupSelectionsByRows(selections)
-        
-        // Filter out rows that don't look like table rows
-        let tableRows = filterTableRows(rows)
-        
-        // If we have at least 2 rows with at least 2 cells each, it's a table
-        guard tableRows.count >= 2 else { return nil }
-        
-        // Parse the table
-        return parseTable(rows: tableRows)
-    }
-    
-    /// Group PDF selections by their Y positions to detect rows
-    private func groupSelectionsByRows(_ selections: [PDFSelection]) -> [[PDFSelection]] {
-        guard !selections.isEmpty else { return [] }
-        
-        // Sort by Y position
-        let sortedSelections = selections.sorted { selection1, selection2 in
-            let rect1 = selection1.bounds(for: pageRange(selection: selection1))
-            let rect2 = selection2.bounds(for: pageRange(selection: selection2))
-            return rect1.origin.y < rect2.origin.y
-        }
-        
-        var rows: [[PDFSelection]] = []
-        var currentRow: [PDFSelection] = [sortedSelections[0]]
-        
-        let rowThreshold: CGFloat = 5.0 // 5 points vertical distance
-        
-        for i in 1..<sortedSelections.count {
-            let prev = sortedSelections[i-1]
-            let curr = sortedSelections[i]
-            
-            let prevRect = prev.bounds(for: pageRange(selection: prev))
-            let currRect = curr.bounds(for: pageRange(selection: curr))
-            
-            let verticalDistance = currRect.origin.y - prevRect.origin.y
-            
-            if verticalDistance <= rowThreshold {
-                currentRow.append(curr)
-            } else {
-                rows.append(currentRow)
-                currentRow = [curr]
-            }
-        }
-        
-        if !currentRow.isEmpty {
-            rows.append(currentRow)
-        }
-        
-        return rows
-    }
-    
-    /// Get the page range for a selection
-    private func pageRange(selection: PDFSelection) -> NSRange {
-        return selection.range
-    }
-    
-    /// Filter rows to only include those that look like table rows
-    private func filterTableRows(_ rows: [[PDFSelection]]) -> [[PDFSelection]] {
-        return rows.filter { row in
-            // A table row should have at least 2 cells
-            row.count >= 2
-        }
-    }
-    
-    /// Parse table rows into Markdown table format
-    private func parseTable(rows: [[PDFSelection]]) -> [BlockType] {
-        var tableBlocks: [BlockType] = []
-        
-        // Add empty line before table
-        tableBlocks.append(.raw(text: ""))
-        
-        // Process each row
-        for (rowIndex, row) in rows.enumerated() {
-            // Sort row by X position (columns)
-            let sortedRow = row.sorted { selection1, selection2 in
-                let rect1 = selection1.bounds(for: pageRange(selection: selection1))
-                let rect2 = selection2.bounds(for: pageRange(selection: selection2))
-                return rect1.origin.x < rect2.origin.x
-            }
-            
-            // Extract text from each cell
-            let cells = sortedRow.compactMap { selection in
-                selection.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            }
-            
-            // Create Markdown table row
-            let rowText = "| " + cells.joined(separator: " | ") + " |"
-            tableBlocks.append(.raw(text: rowText))
-            
-            // Add header separator after first row
-            if rowIndex == 0 {
-                let separator = "|" + String(repeating: "-", count: cells.map { $0.count }.reduce(0, +) + cells.count * 3) + "|"
-                tableBlocks.append(.raw(text: separator))
-            }
-        }
-        
-        // Add empty line after table
-        tableBlocks.append(.raw(text: ""))
-        
-        return tableBlocks
-    }
-    
-    /// Remove table text from raw text to avoid duplication
-    private func removeTableText(from rawText: String, tableBlocks: [BlockType]) -> String {
-        var textToRemove = ""
-        
-        for block in tableBlocks {
-            if case .raw(let text) = block {
-                textToRemove += text + "\n"
-            }
-        }
-        
-        return rawText.replacingOccurrences(of: textToRemove, with: "")
-    }
-    
     // MARK: - Structure Extraction
     
     private func extractBlocks(from page: PDFPage, pageText: String) -> [BlockType] {
@@ -284,29 +146,6 @@ final class PDFParser: DocumentParser {
                     // Try to find surrounding text for the link
                     let linkText = "[Enlace a \(url.absoluteString)]"
                     blocks.append(.raw(text: linkText))
-                }
-            }
-        }
-        
-        // Try to detect headings based on font size and style
-        if let selections = page.selections as? [PDFSelection] {
-            for selection in selections {
-                if let attributedString = selection.attributedString {
-                    let fontSize = attributedString.font?.pointSize ?? 12
-                    let text = attributedString.string.trimmingCharacters(in: .whitespacesAndNewlines)
-                    
-                    if !text.isEmpty {
-                        // Detect headings based on font size
-                        if fontSize >= 24 {
-                            blocks.append(.heading(level: 1, text: text))
-                        } else if fontSize >= 18 {
-                            blocks.append(.heading(level: 2, text: text))
-                        } else if fontSize >= 14 {
-                            blocks.append(.heading(level: 3, text: text))
-                        } else {
-                            blocks.append(.paragraph(text: text))
-                        }
-                    }
                 }
             }
         }

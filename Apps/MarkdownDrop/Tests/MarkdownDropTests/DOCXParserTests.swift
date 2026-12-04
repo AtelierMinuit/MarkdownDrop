@@ -50,7 +50,7 @@ final class DOCXParserTests: XCTestCase {
     
     func testParseSimpleDOCX() async {
         // Use the sample.docx file if available
-        let bundle = Bundle(for: type(of: self))
+        let bundle = Bundle.module
         let sampleDOCX = bundle.url(forResource: "sample", withExtension: "docx")
         
         if let sampleDOCX = sampleDOCX, FileManager.default.fileExists(atPath: sampleDOCX.path) {
@@ -153,7 +153,8 @@ final class DOCXParserTests: XCTestCase {
         // we would create a valid DOCX file
         
         // For now, return a simple structure that the parser can attempt to parse
-        let xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+        let xmlContent = """
+<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
         <w:p>
@@ -162,23 +163,27 @@ final class DOCXParserTests: XCTestCase {
             </w:r>
         </w:p>
     </w:body>
-</w:document>"""
+</w:document>
+"""
         
         return xmlContent.data(using: .utf8) ?? Data()
     }
     
     private func createEmptyDOCX() throws -> Data {
-        let xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+        let xmlContent = """
+<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
     </w:body>
-</w:document>"""
+</w:document>
+"""
         
         return xmlContent.data(using: .utf8) ?? Data()
     }
     
     private func createDOCXWithUnicode() throws -> Data {
-        let xmlContent = """<?xml version="1.0" encoding="UTF-8"?>
+        let xmlContent = """
+<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body>
         <w:p>
@@ -192,7 +197,8 @@ final class DOCXParserTests: XCTestCase {
             </w:r>
         </w:p>
     </w:body>
-</w:document>"""
+</w:document>
+"""
         
         return xmlContent.data(using: .utf8) ?? Data()
     }

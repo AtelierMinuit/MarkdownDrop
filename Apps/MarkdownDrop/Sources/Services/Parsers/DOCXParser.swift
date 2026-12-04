@@ -9,16 +9,15 @@ final class DOCXParser: DocumentParser {
     let supportedExtensions: [String] = ["docx"]
     
     let supportedUTTypes: [UTType] = [
-        UTType(filenameExtension: "docx") ?? UTType(data: "docx" as Data),
-        UTType(importedFrom: kUTTypeCompositeContent as String) ?? UTType(filenameExtension: "docx")!
+        UTType(filenameExtension: "docx") ?? .data
     ]
     
     func canParse(_ url: URL) -> Bool {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -26,12 +25,12 @@ final class DOCXParser: DocumentParser {
     }
     
     func parse(_ url: URL) async throws -> ParsedDocument {
-        let securityScopedURL = try url.startAccessingSecurityScopedResource()
-        defer { url.stopAccessingSecurityScopedResource() }
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
         
         do {
             // Read the DOCX file (which is a ZIP archive)
-            let data = try Data(contentsOf: securityScopedURL)
+            let data = try Data(contentsOf: url)
             
             // Extract the main document XML using unzip CLI
             let documentXML = try extractDocumentXML(from: data, originalURL: url)

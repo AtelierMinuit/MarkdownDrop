@@ -18,8 +18,8 @@ final class TXTParser: DocumentParser {
         
         // Also check UTType if available
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -47,29 +47,25 @@ final class TXTParser: DocumentParser {
     }
     
     private func readTextFile(at url: URL) async throws -> String {
-        // Use security-scoped access if needed
-        let bookmarkData = try url.bookmarkData()
-        
         do {
-            // Try UTF-8 first
             let data = try Data(contentsOf: url)
             if let content = String(data: data, encoding: .utf8) {
                 return content
             }
             
-            // Try other encodings
-            if let content = try String(contentsOf: url, encoding: .utf8) {
+            // Try UTF-16 little-endian / big-endian
+            if let content = String(data: data, encoding: .utf16) {
+                return content
+            }
+            if let content = String(data: data, encoding: .utf16BigEndian) {
+                return content
+            }
+            if let content = String(data: data, encoding: .utf16LittleEndian) {
                 return content
             }
             
-            // Try with detected encoding
-            if let encoding = detectEncoding(at: url), 
-               let content = try String(contentsOf: url, encoding: String.Encoding(rawValue: CFStringEncodingConvertToNSStringEncoding(CFStringConvertEncodingToIANACharSetName(CFStringConvertNSStringEncodingToEncoding(encoding)))))) {
-                return content
-            }
-            
-            // Fallback to UTF-8 with lossy conversion
-            return String(data: try Data(contentsOf: url), encoding: .utf8) ?? ""
+            // Fallback: decode lossy as UTF-8
+            return String(decoding: data, as: UTF8.self)
         } catch {
             throw ParsingError.fileReadFailed(url, error)
         }

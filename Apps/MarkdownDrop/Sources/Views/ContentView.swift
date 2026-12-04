@@ -17,7 +17,7 @@ struct ContentView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .background(Color(.windowBackgroundColor))
-                    .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+                    .edgeBorder(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
                 
                 // Batch progress bar (if processing)
                 if viewModel.isBatchProcessing {
@@ -25,7 +25,7 @@ struct ContentView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(Color(.controlBackgroundColor))
-                        .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+                        .edgeBorder(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
                 }
                 
                 // Main content area
@@ -39,7 +39,7 @@ struct ContentView: View {
                         // Files list
                         filesListView
                             .frame(minWidth: 200, idealWidth: 250, maxWidth: 300)
-                        
+                    } right: {
                         // Preview area
                         previewView
                             .frame(minWidth: 200)
@@ -62,11 +62,7 @@ struct ContentView: View {
                 isPresented: $showSavePanel,
                 document: SaveDocument(text: viewModel.selectedMarkdown ?? ""),
                 contentType: .markdown,
-                defaultFilename: viewModel.selectedFileItem?.fileName.replacingOccurrences(
-                    of: ".\\(viewModel.selectedFileItem?.fileExtension ?? "")$",
-                    with: ".md",
-                    options: .regularExpression
-                ) ?? "document.md"
+                defaultFilename: defaultExportFilename()
             ) { result in
                 handleFileExport(result: result)
             }
@@ -257,8 +253,8 @@ struct ContentView: View {
         }
     }
     
+    @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarContent {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.selectedMarkdown != nil {
                     Button(action: viewModel.copySelectedToClipboard) {
@@ -272,10 +268,15 @@ struct ContentView: View {
                     .help("Guardar como...")
                 }
             }
-        }
     }
     
     // MARK: - Drop Handling
+    
+    private func defaultExportFilename() -> String {
+        guard let item = viewModel.selectedFileItem else { return "document.md" }
+        let baseName = (item.fileName as NSString).deletingPathExtension
+        return baseName.isEmpty ? "document.md" : "\(baseName).md"
+    }
     
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         Task {
@@ -482,7 +483,7 @@ struct PreviewContentView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color(.controlBackgroundColor))
-            .border(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
+            .edgeBorder(Color.gray.opacity(0.2), width: 1, edges: [.bottom])
             
             // Content
             if let markdown = markdown, !markdown.isEmpty {
@@ -601,40 +602,28 @@ extension UTType {
 
 struct EdgeBorder: Shape {
     var width: CGFloat
-    var edges: [Edge]
+    var edges: Edge.Set
     
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        for edge in edges {
-            var x: CGFloat = 0
-            var y: CGFloat = 0
-            var width = rect.width
-            var height: CGFloat = 0
-            
-            switch edge {
-            case .top:
-                y = 0
-                height = width
-            case .bottom:
-                y = rect.height - width
-                height = width
-            case .leading:
-                width = height
-                height = rect.height
-            case .trailing:
-                x = rect.width - width
-                width = height
-                height = rect.height
-            }
-            
-            path.addRect(CGRect(x: x, y: y, width: width, height: height))
+        if edges.contains(.top) {
+            path.addRect(CGRect(x: 0, y: 0, width: rect.width, height: width))
+        }
+        if edges.contains(.bottom) {
+            path.addRect(CGRect(x: 0, y: rect.height - width, width: rect.width, height: width))
+        }
+        if edges.contains(.leading) {
+            path.addRect(CGRect(x: 0, y: 0, width: width, height: rect.height))
+        }
+        if edges.contains(.trailing) {
+            path.addRect(CGRect(x: rect.width - width, y: 0, width: width, height: rect.height))
         }
         return path
     }
 }
 
 extension View {
-    func border<S>(_ content: S, width: CGFloat = 1, edges: [Edge] = Edge.Set.all) -> some View where S : ShapeStyle {
+    func edgeBorder<S>(_ content: S, width: CGFloat = 1, edges: Edge.Set = .all) -> some View where S : ShapeStyle {
         overlay(EdgeBorder(width: width, edges: edges).stroke(content))
     }
 }

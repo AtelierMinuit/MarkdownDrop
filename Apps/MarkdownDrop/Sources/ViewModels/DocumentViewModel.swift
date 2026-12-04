@@ -29,13 +29,20 @@ final class DocumentViewModel: ObservableObject {
     }
     
     deinit {
-        cancelBatchProcessing()
+        batchProcessingTask?.cancel()
     }
     
     /// Add files from URLs
     func addFiles(from urls: [URL]) {
+        let existingURLs = Set(fileItems.map { $0.url })
+        let newURLs = urls.filter { !existingURLs.contains($0) }
+        let newItems = newURLs.map { FileItem(url: $0) }
+        fileItems.append(contentsOf: newItems)
+        if let firstNew = newItems.first {
+            selectedFileItem = firstNew
+        }
         Task {
-            await addFilesAsync(urls)
+            await processFileItems(newItems)
         }
     }
     
@@ -234,26 +241,6 @@ final class DocumentViewModel: ObservableObject {
     
     // MARK: - Private Methods
     
-    private func addFilesAsync(_ urls: [URL]) async {
-        await MainActor.run {
-            // Filter out duplicates
-            let existingURLs = Set(fileItems.map { $0.url })
-            let newURLs = urls.filter { !existingURLs.contains($0) }
-            
-            // Create new file items
-            let newItems = newURLs.map { FileItem(url: $0) }
-            fileItems.append(contentsOf: newItems)
-            
-            // Select the first new item
-            if let firstNew = newItems.first {
-                selectedFileItem = firstNew
-            }
-        }
-        
-        // Process the new files
-        await processFileItems(newURLs.map { FileItem(url: $0) })
-    }
-    
     private func processFileAsync(_ fileItem: FileItem) async {
         if case .pending = fileItem.state {
             await processFileItem(fileItem)
@@ -303,46 +290,15 @@ final class DocumentViewModel: ObservableObject {
     }
     
     private func processFileItems(_ items: [FileItem]) async {
-        await MainActor.run {
-            isProcessing = true
-        }
+        isProcessing = true
+        defer { isProcessing = false }
         
-        // Process files concurrently but with controlled concurrency
-        // Limit to 4 concurrent operations to avoid overwhelming the system
-        let concurrencyLimit = 4
-        var tasks: [Task<Void, Never>] = []
-        
-        for fileItem in items {
-            // If we have too many tasks running, wait for one to complete
-            if tasks.count >= concurrencyLimit {
-                let completedTask = await withTaskGroup(of: Void.self) { group in
-                    for task in tasks {
-                        group.addTask {
-                            await task.value
-                        }
-                    }
-                }
-                tasks.removeAll { $0.isCancelled }
-            }
-            
-            // Start new task
-            let task = Task {
-                await processFileItem(fileItem)
-            }
-            tasks.append(task)
-        }
-        
-        // Wait for all remaining tasks
         await withTaskGroup(of: Void.self) { group in
-            for task in tasks {
+            for fileItem in items {
                 group.addTask {
-                    await task.value
+                    await self.processFileItem(fileItem)
                 }
             }
-        }
-        
-        await MainActor.run {
-            isProcessing = false
         }
     }
     

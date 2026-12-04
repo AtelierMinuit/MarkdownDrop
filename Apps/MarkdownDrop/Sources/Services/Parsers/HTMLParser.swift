@@ -23,8 +23,8 @@ final class HTMLParser: DocumentParser {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
         if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
-            let utTypeCheck = supportedUTTypes.contains { $0 == type }
+            let type = UTType(filenameExtension: url.pathExtension)
+            let utTypeCheck = type.map { supportedUTTypes.contains($0) } ?? false
             return extensionCheck || utTypeCheck
         }
         
@@ -167,54 +167,35 @@ final class HTMLParser: DocumentParser {
     }
     
     private func splitByBlockElements(_ html: String) -> [String] {
-        // Split by block-level HTML elements
-        let blockElements = [
-            "<h1", "</h1",
-            "<h2", "</h2",
-            "<h3", "</h3",
-            "<h4", "</h4",
-            "<h5", "</h5",
-            "<h6", "</h6",
-            "<p", "</p",
-            "<div", "</div",
-            "<table", "</table",
-            "<tr", "</tr",
-            "<td", "</td",
-            "<th", "</th",
-            "<ul", "</ul",
-            "<ol", "</ol",
-            "<li", "</li",
-            "<blockquote", "</blockquote",
-            "<pre", "</pre",
-            "<code", "</code",
-            "<hr",
-            "<br",
-            "</body",
-            "</html"
-        ]
-        
-        // Use a simple approach: split by closing tags of block elements
-        var result: [String] = []
-        var current = ""
-        
-        for char in html {
-            current.append(char)
-            
-            // Check if we've hit a block element closing
-            if char == ">" {
-                let lowercased = current.lowercased()
-                for element in blockElements {
-                    if lowercased.hasSuffix(element.lowercased()) {
-                        result.append(current)
-                        current = ""
-                        break
-                    }
-                }
-            }
+        // Match block-level elements (with optional content) and self-closing tags, in order.
+        let pattern = #"<(h[1-6]|p|div|table|ul|ol|blockquote|pre|code)[^>]*>.*?</\1>|<(hr|br)[^>]*/?>"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
+            return [html]
         }
         
-        if !current.isEmpty {
-            result.append(current)
+        var result: [String] = []
+        let nsHtml = html as NSString
+        let matches = regex.matches(in: html, range: NSRange(location: 0, length: nsHtml.length))
+        
+        var lastEnd = 0
+        for m in matches {
+            if m.range.location > lastEnd {
+                let between = nsHtml.substring(with: NSRange(location: lastEnd, length: m.range.location - lastEnd))
+                let trimmed = between.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    result.append(between)
+                }
+            }
+            result.append(nsHtml.substring(with: m.range))
+            lastEnd = m.range.location + m.range.length
+        }
+        
+        if lastEnd < nsHtml.length {
+            let trailing = nsHtml.substring(from: lastEnd)
+            let trimmed = trailing.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                result.append(trailing)
+            }
         }
         
         return result
@@ -485,10 +466,10 @@ final class HTMLParser: DocumentParser {
             "&hellip;": "…",
             "&laquo;": "«",
             "&raquo;": "»",
-            "&ldquo;": """,
-            "&rdquo;": """,
-            "&lsquo;": "'",
-            "&rsquo;": "'",
+            "&ldquo;": "“",
+            "&rdquo;": "”",
+            "&lsquo;": "‘",
+            "&rsquo;": "’",
             "&bull;": "•",
             "&middot;": "·",
             "&deg;": "°",
@@ -507,11 +488,16 @@ final class HTMLParser: DocumentParser {
         }
         
         // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        if let regex = try? NSRegularExpression(pattern: "&#(\\d+);") {
+            let nsText = result as NSString
+            let matches = regex.matches(in: result, range: NSRange(location: 0, length: nsText.length)).reversed()
+            for match in matches {
+                guard let numberRange = Range(match.range(at: 1), in: result) else { continue }
+                if let number = Int(result[numberRange]), let scalar = UnicodeScalar(number) {
+                    let entityRange = Range(match.range, in: result)!
+                    result.replaceSubrange(entityRange, with: String(scalar))
+                }
             }
-            return match
         }
         
         return result
@@ -553,22 +539,30 @@ extension String {
         var result = self
         
         // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        if let regex = try? NSRegularExpression(pattern: "&#(\\d+);") {
+            let nsText = result as NSString
+            let matches = regex.matches(in: result, range: NSRange(location: 0, length: nsText.length)).reversed()
+            for match in matches {
+                guard let numberRange = Range(match.range(at: 1), in: result) else { continue }
+                if let number = Int(result[numberRange]), let scalar = UnicodeScalar(number) {
+                    let entityRange = Range(match.range, in: result)!
+                    result.replaceSubrange(entityRange, with: String(scalar))
+                }
             }
-            return match
         }
         
         // Hex entities
-        result = result.replacingOccurrences(of: "&#x([0-9a-fA-F]+);") { match in
-            if let hexString = match.range(of: "x([0-9a-fA-F]+)")?.description {
-                let cleanHex = hexString.replacingOccurrences(of: "x", with: "").replacingOccurrences(of: ";", with: "")
-                if let number = UInt32(cleanHex, radix: 16) {
-                    return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        if let regex = try? NSRegularExpression(pattern: "&#x([0-9a-fA-F]+);", options: .caseInsensitive) {
+            let nsText = result as NSString
+            let matches = regex.matches(in: result, range: NSRange(location: 0, length: nsText.length)).reversed()
+            for match in matches {
+                guard let hexRange = Range(match.range(at: 1), in: result) else { continue }
+                let cleanHex = result[hexRange]
+                if let number = UInt32(cleanHex, radix: 16), let scalar = UnicodeScalar(number) {
+                    let entityRange = Range(match.range, in: result)!
+                    result.replaceSubrange(entityRange, with: String(scalar))
                 }
             }
-            return match
         }
         
         // Named entities
@@ -577,7 +571,7 @@ extension String {
             "apos": "'", "copy": "©", "reg": "®", "trade": "™", "euro": "€",
             "pound": "£", "yen": "¥", "cent": "¢", "sect": "§", "para": "¶",
             "mdash": "—", "ndash": "–", "hellip": "…", "laquo": "«", "raquo": "»",
-            "ldquo": """, "rdquo": """, "lsquo": "'", "rsquo": "'",
+            "ldquo": "“", "rdquo": "”", "lsquo": "‘", "rsquo": "’",
             "bull": "•", "middot": "·", "deg": "°", "plusmn": "±", "times": "×",
             "divide": "÷", "frac14": "¼", "frac12": "½", "frac34": "¾",
             "sup2": "²", "sup3": "³"

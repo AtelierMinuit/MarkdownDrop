@@ -1,5 +1,8 @@
 import Foundation
 import UniformTypeIdentifiers
+#if canImport(AppKit)
+import AppKit
+#endif
 
 /// Handles exporting Markdown to files
 final class MarkdownExporter {
@@ -139,7 +142,7 @@ final class MarkdownExporter {
         return newURL
     }
     
-    private func createDirectoryIfNeeded(at url: URL) throws {
+    func createDirectoryIfNeeded(at url: URL) throws {
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
             if isDirectory.boolValue {
@@ -152,7 +155,7 @@ final class MarkdownExporter {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
     
-    private func resolveFileConflict(for url: URL) throws -> URL {
+    func resolveFileConflict(for url: URL) throws -> URL {
         var isDirectory: ObjCBool = false
         
         if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) {
