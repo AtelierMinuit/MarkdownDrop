@@ -29,13 +29,21 @@ final class DocumentViewModel: ObservableObject {
     }
     
     deinit {
-        cancelBatchProcessing()
+        batchProcessingTask?.cancel()
+        batchProcessingTask = nil
     }
     
     /// Add files from URLs
     func addFiles(from urls: [URL]) {
+        let existingURLs = Set(fileItems.map { $0.url })
+        let newURLs = urls.filter { !existingURLs.contains($0) }
+        let newItems = newURLs.map { FileItem(url: $0) }
+        fileItems.append(contentsOf: newItems)
+        if let firstNew = newItems.first {
+            selectedFileItem = firstNew
+        }
         Task {
-            await addFilesAsync(urls)
+            await processFileItems(newItems)
         }
     }
     
@@ -231,28 +239,27 @@ final class DocumentViewModel: ObservableObject {
             selectedFileItem = nil
         }
     }
+
+    /// Copy the file system path of a file item to the clipboard.
+    func copyFilePath(_ fileItem: FileItem) {
+        let path = fileItem.url.path
+        ClipboardManager.shared.copyToClipboard(path)
+    }
+
+    /// Retry processing a file that previously failed or was incompatible.
+    func retryFile(_ fileItem: FileItem) {
+        guard let index = fileItems.firstIndex(where: { $0.id == fileItem.id }) else { return }
+        fileItems[index].state = .pending
+        let item = fileItems[index]
+        Task { await processFileItem(item) }
+    }
+
+    /// Clear the last error message shown to the user.
+    func dismissError() {
+        errorMessage = nil
+    }
     
     // MARK: - Private Methods
-    
-    private func addFilesAsync(_ urls: [URL]) async {
-        await MainActor.run {
-            // Filter out duplicates
-            let existingURLs = Set(fileItems.map { $0.url })
-            let newURLs = urls.filter { !existingURLs.contains($0) }
-            
-            // Create new file items
-            let newItems = newURLs.map { FileItem(url: $0) }
-            fileItems.append(contentsOf: newItems)
-            
-            // Select the first new item
-            if let firstNew = newItems.first {
-                selectedFileItem = firstNew
-            }
-        }
-        
-        // Process the new files
-        await processFileItems(newURLs.map { FileItem(url: $0) })
-    }
     
     private func processFileAsync(_ fileItem: FileItem) async {
         if case .pending = fileItem.state {

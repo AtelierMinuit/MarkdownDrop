@@ -22,8 +22,7 @@ final class HTMLParser: DocumentParser {
     func canParse(_ url: URL) -> Bool {
         let extensionCheck = supportedExtensions.contains(url.pathExtension.lowercased())
         
-        if #available(macOS 13.0, *) {
-            let type = UTType(filenameExtension: url.pathExtension) ?? UTType(importedFrom: url as CFURL)
+        if let type = UTType(filenameExtension: url.pathExtension) {
             let utTypeCheck = supportedUTTypes.contains { $0 == type }
             return extensionCheck || utTypeCheck
         }
@@ -122,18 +121,21 @@ final class HTMLParser: DocumentParser {
             }
             
             // Try to parse each block element
-            if let block = parseBlockElement(trimmed) {
-                blocks.append(block)
+            let parsed = parseBlockElement(trimmed)
+            if !parsed.isEmpty {
+                blocks.append(contentsOf: parsed)
             } else {
-                // Fallback to paragraph
-                if !trimmed.isEmpty {
-                    blocks.append(.paragraph(text: cleanHTMLText(trimmed)))
+                // Fallback to paragraph (skip chunks that yield no text content,
+                // e.g. stray closing tags like </ul>, </ol>, </div>)
+                let text = cleanHTMLText(extractTextContent(from: trimmed))
+                if !text.isEmpty {
+                    blocks.append(.paragraph(text: text))
                 }
             }
         }
         
         // Post-process: combine adjacent paragraphs
-        return combineAdjacentParagraphs(blocks)
+        return blocks
     }
     
     private func removeComments(from html: String) -> String {
@@ -167,44 +169,26 @@ final class HTMLParser: DocumentParser {
     }
     
     private func splitByBlockElements(_ html: String) -> [String] {
-        // Split by block-level HTML elements
-        let blockElements = [
-            "<h1", "</h1",
-            "<h2", "</h2",
-            "<h3", "</h3",
-            "<h4", "</h4",
-            "<h5", "</h5",
-            "<h6", "</h6",
-            "<p", "</p",
-            "<div", "</div",
-            "<table", "</table",
-            "<tr", "</tr",
-            "<td", "</td",
-            "<th", "</th",
-            "<ul", "</ul",
-            "<ol", "</ol",
-            "<li", "</li",
-            "<blockquote", "</blockquote",
-            "<pre", "</pre",
-            "<code", "</code",
-            "<hr",
-            "<br",
-            "</body",
-            "</html"
+        // Closing tags and self-closing block elements. We split right after
+        // these so each chunk contains a complete block (opening + content + close).
+        let blockClosings = [
+            "</h1", "</h2", "</h3", "</h4", "</h5", "</h6",
+            "</p", "</div", "</table",
+            "</ul", "</ol", "</blockquote",
+            "</body", "</html",
+            "<hr", "<br"
         ]
         
-        // Use a simple approach: split by closing tags of block elements
         var result: [String] = []
         var current = ""
         
         for char in html {
             current.append(char)
             
-            // Check if we've hit a block element closing
             if char == ">" {
                 let lowercased = current.lowercased()
-                for element in blockElements {
-                    if lowercased.hasSuffix(element.lowercased()) {
+                for element in blockClosings {
+                    if lowercased.hasSuffix(element.lowercased() + ">") {
                         result.append(current)
                         current = ""
                         break
@@ -220,57 +204,63 @@ final class HTMLParser: DocumentParser {
         return result
     }
     
-    private func parseBlockElement(_ element: String) -> BlockType? {
+    private func parseBlockElement(_ element: String) -> [BlockType] {
         let lowercased = element.lowercased()
         
         // Check for headings
         if let heading = parseHeading(element) {
-            return heading
+            return [heading]
         }
         
-        // Check for tables
-        if parseTables, let table = parseTable(element) {
-            return table
+        // Check for tables (may emit multiple raw blocks)
+        if parseTables {
+            let tableBlocks = parseTable(element)
+            if !tableBlocks.isEmpty {
+                return tableBlocks
+            }
         }
         
-        // Check for lists
-        if parseLists, let listItem = parseListItem(element) {
-            return listItem
+        // Check for lists (may emit multiple list item blocks)
+        if parseLists {
+            let listItems = parseList(element)
+            if !listItems.isEmpty {
+                return listItems
+            }
         }
         
         // Check for blockquotes
         if parseBlockquotes, let blockquote = parseBlockquote(element) {
-            return blockquote
+            return [blockquote]
         }
         
         // Check for code blocks
         if parseCodeBlocks, let codeBlock = parseCodeBlock(element) {
-            return codeBlock
+            return [codeBlock]
         }
         
         // Check for horizontal rule
-        if lowercased.contains("<hr") || lowercased.contains("</hr") {
-            return .horizontalRule
+        if lowercased.contains("<hr") {
+            return [.horizontalRule]
         }
         
         // Check for paragraphs
-        if lowercased.contains("<p") || lowercased.contains("</p") {
+        if lowercased.contains("<p") {
             let text = extractTextContent(from: element)
-            return .paragraph(text: cleanHTMLText(text))
+            return [.paragraph(text: cleanHTMLText(text))]
         }
         
         // Check for divs
-        if lowercased.contains("<div") || lowercased.contains("</div") {
+        if lowercased.contains("<div") {
             let text = extractTextContent(from: element)
-            return .paragraph(text: cleanHTMLText(text))
+            return [.paragraph(text: cleanHTMLText(text))]
         }
         
         // Check for line breaks
         if lowercased.contains("<br") {
-            return .raw(text: "\n")
+            return [.raw(text: "\n")]
         }
         
-        return nil
+        return []
     }
     
     private func parseHeading(_ element: String) -> BlockType? {
@@ -293,16 +283,16 @@ final class HTMLParser: DocumentParser {
         return nil
     }
     
-    private func parseTable(_ element: String) -> BlockType? {
+    private func parseTable(_ element: String) -> [BlockType] {
         // Extract table rows
         let rowPattern = "<tr[^>]*>(.*?)</tr>"
         guard let rowRegex = try? NSRegularExpression(pattern: rowPattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
-            return nil
+            return []
         }
         
         let rowMatches = rowRegex.matches(in: element, range: NSRange(element.startIndex..., in: element))
         
-        guard !rowMatches.isEmpty else { return nil }
+        guard !rowMatches.isEmpty else { return [] }
         
         // Parse each row
         var rows: [[String]] = []
@@ -319,8 +309,8 @@ final class HTMLParser: DocumentParser {
             }
         }
         
-        // If we have at least 2 rows with at least 1 cell each, create a table
-        guard rows.count >= 1 else { return nil }
+        // If we have at least 1 row with at least 1 cell, create a table
+        guard rows.count >= 1 else { return [] }
         
         // Create Markdown table blocks
         var tableBlocks: [BlockType] = []
@@ -342,8 +332,7 @@ final class HTMLParser: DocumentParser {
         // Add empty line after table
         tableBlocks.append(.raw(text: ""))
         
-        // Return the first block (we'll add them all)
-        return tableBlocks.first
+        return tableBlocks
     }
     
     private func parseTableCells(from rowContent: String) -> [String] {
@@ -364,26 +353,35 @@ final class HTMLParser: DocumentParser {
         }
     }
     
-    private func parseListItem(_ element: String) -> BlockType? {
+    private func parseList(_ element: String) -> [BlockType] {
         let lowercased = element.lowercased()
+        guard lowercased.contains("<li") else { return [] }
         
-        // Check for list items
-        if lowercased.contains("<li") || lowercased.contains("</li") {
-            let text = extractTextContent(from: element)
-            
-            // Check if parent is ordered list
-            let isOrdered = lowercased.contains("<ol") || lowercased.contains("</ol")
-            
-            return .listItem(text: cleanHTMLText(text), isOrdered: isOrdered)
+        // Determine list ordering from the enclosing list tags
+        let isOrdered = lowercased.contains("<ol") || lowercased.contains("</ol")
+        
+        // Extract each <li>...</li> entry
+        let itemPattern = "<li[^>]*>(.*?)</li>"
+        guard let itemRegex = try? NSRegularExpression(pattern: itemPattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
+            return []
         }
         
-        return nil
+        var items: [BlockType] = []
+        let matches = itemRegex.matches(in: element, range: NSRange(element.startIndex..., in: element))
+        for match in matches {
+            let contentRange = match.range(at: 1)
+            guard let swiftRange = Range(contentRange, in: element) else { continue }
+            let text = cleanHTMLText(extractTextContent(from: String(element[swiftRange])))
+            items.append(.listItem(text: text, isOrdered: isOrdered))
+        }
+        
+        return items
     }
     
     private func parseBlockquote(_ element: String) -> BlockType? {
         let lowercased = element.lowercased()
         
-        if lowercased.contains("<blockquote") || lowercased.contains("</blockquote") {
+        if lowercased.contains("<blockquote") {
             let text = extractTextContent(from: element)
             return .quote(text: cleanHTMLText(text))
         }
@@ -395,7 +393,7 @@ final class HTMLParser: DocumentParser {
         let lowercased = element.lowercased()
         
         // Check for <pre><code>...</code></pre>
-        if lowercased.contains("<pre") || lowercased.contains("</pre") {
+        if lowercased.contains("<pre") {
             let text = extractTextContent(from: element)
             
             // Try to extract language from class
@@ -408,7 +406,7 @@ final class HTMLParser: DocumentParser {
         }
         
         // Check for inline <code>...</code>
-        if lowercased.contains("<code") || lowercased.contains("</code") {
+        if lowercased.contains("<code") {
             let text = extractTextContent(from: element)
             return .code(text: text, language: nil)
         }
@@ -485,8 +483,8 @@ final class HTMLParser: DocumentParser {
             "&hellip;": "…",
             "&laquo;": "«",
             "&raquo;": "»",
-            "&ldquo;": """,
-            "&rdquo;": """,
+            "&ldquo;": "\u{201C}",
+            "&rdquo;": "\u{201D}",
             "&lsquo;": "'",
             "&rsquo;": "'",
             "&bull;": "•",
@@ -506,42 +504,23 @@ final class HTMLParser: DocumentParser {
             result = result.replacingOccurrences(of: entity, with: replacement)
         }
         
-        // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
-            }
-            return match
-        }
+        result = Self.replaceNumericEntities(in: result)
         
         return result
     }
     
-    private func combineAdjacentParagraphs(_ blocks: [BlockType]) -> [BlockType] {
-        var result: [BlockType] = []
-        var previousParagraph: String? = nil
-        
-        for block in blocks {
-            switch block {
-            case .paragraph(let text):
-                if let previous = previousParagraph {
-                    previousParagraph = previous + "\n\n" + text
-                } else {
-                    previousParagraph = text
-                }
-            default:
-                if let previous = previousParagraph {
-                    result.append(.paragraph(text: previous))
-                    previousParagraph = nil
-                }
-                result.append(block)
+    private static func replaceNumericEntities(in string: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: "&#(\\d+);") else { return string }
+        let ns = string as NSString
+        let matches = regex.matches(in: string, range: NSRange(location: 0, length: ns.length))
+        var result = string
+        for match in matches.reversed() {
+            let full = ns.substring(with: match.range)
+            let numberStr = ns.substring(with: match.range(at: 1))
+            if let number = Int(numberStr), let scalar = UnicodeScalar(number) {
+                result = result.replacingOccurrences(of: full, with: String(scalar))
             }
         }
-        
-        if let previous = previousParagraph {
-            result.append(.paragraph(text: previous))
-        }
-        
         return result
     }
 }
@@ -552,23 +531,22 @@ extension String {
     func decodingHTMLEntities() -> String {
         var result = self
         
-        // Numeric entities
-        result = result.replacingOccurrences(of: "&#(\\d+);") { match in
-            if let number = Int(match.dropFirst(2).dropLast()) {
-                return String(UnicodeScalar(number) ?? UnicodeScalar(0))
+        // Numeric decimal entities: &#123;
+        result = Self.replaceMatches(in: result, pattern: "&#(\\d+);") { ns, match in
+            let numberStr = ns.substring(with: match.range(at: 1))
+            if let number = Int(numberStr), let scalar = UnicodeScalar(number) {
+                return String(scalar)
             }
-            return match
+            return ns.substring(with: match.range)
         }
         
-        // Hex entities
-        result = result.replacingOccurrences(of: "&#x([0-9a-fA-F]+);") { match in
-            if let hexString = match.range(of: "x([0-9a-fA-F]+)")?.description {
-                let cleanHex = hexString.replacingOccurrences(of: "x", with: "").replacingOccurrences(of: ";", with: "")
-                if let number = UInt32(cleanHex, radix: 16) {
-                    return String(UnicodeScalar(number) ?? UnicodeScalar(0))
-                }
+        // Hex entities: &#x1F600;
+        result = Self.replaceMatches(in: result, pattern: "&#x([0-9a-fA-F]+);") { ns, match in
+            let hexStr = ns.substring(with: match.range(at: 1))
+            if let number = UInt32(hexStr, radix: 16), let scalar = UnicodeScalar(number) {
+                return String(scalar)
             }
-            return match
+            return ns.substring(with: match.range)
         }
         
         // Named entities
@@ -577,7 +555,7 @@ extension String {
             "apos": "'", "copy": "©", "reg": "®", "trade": "™", "euro": "€",
             "pound": "£", "yen": "¥", "cent": "¢", "sect": "§", "para": "¶",
             "mdash": "—", "ndash": "–", "hellip": "…", "laquo": "«", "raquo": "»",
-            "ldquo": """, "rdquo": """, "lsquo": "'", "rsquo": "'",
+            "ldquo": "“", "rdquo": "”", "lsquo": "‘", "rsquo": "’",
             "bull": "•", "middot": "·", "deg": "°", "plusmn": "±", "times": "×",
             "divide": "÷", "frac14": "¼", "frac12": "½", "frac34": "¾",
             "sup2": "²", "sup3": "³"
@@ -587,6 +565,23 @@ extension String {
             result = result.replacingOccurrences(of: "&\(name);", with: replacement)
         }
         
+        return result
+    }
+    
+    private static func replaceMatches(
+        in string: String,
+        pattern: String,
+        replacement: (NSString, NSTextCheckingResult) -> String
+    ) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return string }
+        let ns = string as NSString
+        let matches = regex.matches(in: string, range: NSRange(location: 0, length: ns.length))
+        var result = string
+        for match in matches.reversed() {
+            let full = ns.substring(with: match.range)
+            let replacementStr = replacement(ns, match)
+            result = result.replacingOccurrences(of: full, with: replacementStr)
+        }
         return result
     }
 }

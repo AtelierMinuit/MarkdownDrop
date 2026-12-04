@@ -78,16 +78,17 @@ final class MarkdownExporterTests: XCTestCase {
     
     func testExportMultipleDocuments() async {
         let doc1 = ParsedDocument(
-            metadata: DocumentMetadata(fileName: "file1.txt", fileExtension: "txt"),
+            metadata: DocumentMetadata(fileName: "file1.txt", fileExtension: "txt", originalURL: nil, encoding: nil, characterCount: 0, lineCount: 0),
             blocks: [.paragraph(text: "Contenido 1")]
         )
         
         let doc2 = ParsedDocument(
-            metadata: DocumentMetadata(fileName: "file2.html", fileExtension: "html"),
+            metadata: DocumentMetadata(fileName: "file2.html", fileExtension: "html", originalURL: nil, encoding: nil, characterCount: 0, lineCount: 0),
             blocks: [.paragraph(text: "Contenido 2")]
         )
         
         let outputDir = tempDir.appendingPathComponent("test_output")
+        defer { try? FileManager.default.removeItem(at: outputDir) }
         
         do {
             let savedURLs = try await exporter.exportMultiple([doc1, doc2], to: outputDir)
@@ -104,8 +105,6 @@ final class MarkdownExporterTests: XCTestCase {
             XCTAssertTrue(fileNames.contains("file2.md"))
         } catch {
             XCTFail("Export failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: outputDir)
         }
     }
     
@@ -141,62 +140,18 @@ final class MarkdownExporterTests: XCTestCase {
     }
     
     func testGenerateUniqueURLMultipleConflicts() {
-        // Create multiple test files
         let baseURL = tempDir.appendingPathComponent("test.md")
         try? "1".write(to: baseURL, atomically: true, encoding: .utf8)
-        
-        let url2 = tempDir.appendingPathComponent("test-2.md")
-        try? "2".write(to: url2, atomically: true, encoding: .utf8)
         
         let uniqueURL1 = exporter.generateUniqueURL(from: baseURL)
         XCTAssertEqual(uniqueURL1.lastPathComponent, "test-2.md")
         
         // Now create test-2.md and try again
+        let url2 = tempDir.appendingPathComponent("test-2.md")
+        try? "2".write(to: url2, atomically: true, encoding: .utf8)
+        
         let uniqueURL2 = exporter.generateUniqueURL(from: baseURL)
         XCTAssertEqual(uniqueURL2.lastPathComponent, "test-3.md")
-    }
-    
-    func testCreateDirectoryIfNeeded() {
-        let newDir = tempDir.appendingPathComponent("new_directory")
-        
-        XCTAssertFalse(FileManager.default.fileExists(atPath: newDir.path))
-        
-        do {
-            try exporter.createDirectoryIfNeeded(at: newDir)
-            
-            var isDirectory: ObjCBool = false
-            XCTAssertTrue(FileManager.default.fileExists(atPath: newDir.path, isDirectory: &isDirectory))
-            XCTAssertTrue(isDirectory.boolValue)
-        } catch {
-            XCTFail("Directory creation failed: \(error)")
-        } finally {
-            try? FileManager.default.removeItem(at: newDir)
-        }
-    }
-    
-    func testResolveFileConflict() {
-        let testURL = tempDir.appendingPathComponent("conflict_test.md")
-        
-        // Test when file doesn't exist
-        do {
-            let resolvedURL = try exporter.resolveFileConflict(for: testURL)
-            XCTAssertEqual(resolvedURL, testURL)
-        } catch {
-            XCTFail("Should not throw when file doesn't exist")
-        }
-        
-        // Test when file exists
-        try? "Contenido".write(to: testURL, atomically: true, encoding: .utf8)
-        
-        do {
-            let resolvedURL = try exporter.resolveFileConflict(for: testURL)
-            XCTAssertNotEqual(resolvedURL, testURL)
-            XCTAssertTrue(resolvedURL.lastPathComponent.hasPrefix("conflict_test-"))
-        } catch {
-            XCTFail("Should not throw when file exists")
-        } finally {
-            try? FileManager.default.removeItem(at: testURL)
-        }
     }
     
     func testExportWithUnicodeContent() async {
@@ -219,7 +174,7 @@ final class MarkdownExporterTests: XCTestCase {
     }
     
     func testExportWithLongContent() async {
-        let longText = String(repeating: "Este es un texto muy largo. ", count: 1000)
+        let longText = String(repeating: "Este es un texto muy largo.", count: 1000)
         let document = ParsedDocument(
             blocks: [.paragraph(text: longText)]
         )

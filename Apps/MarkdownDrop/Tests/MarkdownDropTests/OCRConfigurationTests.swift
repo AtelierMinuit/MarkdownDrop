@@ -1,7 +1,21 @@
 import XCTest
+import Vision
 @testable import MarkdownDrop
 
 final class OCRConfigurationTests: XCTestCase {
+    
+    override func setUp() {
+        super.setUp()
+        // Use an isolated UserDefaults so parallel test execution doesn't race
+        // on the shared standard defaults.
+        let suiteName = "OCRConfigurationTests-\(UUID().uuidString)"
+        OCRConfigurationManager.shared.userDefaults = UserDefaults(suiteName: suiteName)!
+    }
+    
+    override func tearDown() {
+        OCRConfigurationManager.shared.userDefaults = .standard
+        super.tearDown()
+    }
     
     // MARK: - Default Configuration Tests
     
@@ -217,6 +231,7 @@ final class OCRConfigurationTests: XCTestCase {
     }
     
     func testConfigurationManagerSetPreset() {
+        OCRConfigurationManager.shared.resetToDefaults()
         OCRConfigurationManager.shared.setPreset(.forHandwritten)
         
         let config = OCRConfigurationManager.shared.currentConfiguration

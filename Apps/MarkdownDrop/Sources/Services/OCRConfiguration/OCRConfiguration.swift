@@ -1,4 +1,5 @@
 import Foundation
+import Vision
 
 /// Configuration for OCR (Optical Character Recognition) processing
 /// Allows customization of recognition parameters for different use cases
@@ -300,7 +301,7 @@ final class OCRConfigurationManager {
     
     static let shared = OCRConfigurationManager()
     
-    private let userDefaults = UserDefaults.standard
+    var userDefaults: UserDefaults = .standard
     private let configurationKey = "OCRConfiguration"
     
     private init() {}

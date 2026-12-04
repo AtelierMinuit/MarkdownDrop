@@ -4,6 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "MarkdownDrop",
+    defaultLocalization: "es",
     platforms: [
         .macOS(.v13)
     ],
@@ -17,7 +18,9 @@ let package = Package(
         .executableTarget(
             name: "MarkdownDrop",
             dependencies: [],
-            resources: [],
+            resources: [
+                .copy("Resources")
+            ],
             swiftSettings: []
         ),
         .testTarget(

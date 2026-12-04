@@ -3,7 +3,6 @@ import XCTest
 
 final class HTMLParserTests: XCTestCase {
     
-    private let testBundle = Bundle(for: type(of: self))
     private var parser: HTMLParser!
     
     override func setUp() {
@@ -296,7 +295,7 @@ final class HTMLParserTests: XCTestCase {
         XCTAssertEqual(document.blocks.count, 1)
         if case .paragraph(let text) = document.blocks[0] {
             XCTAssertTrue(text.contains("—"))
-            XCTAssertTrue(text.contains("'"))
+            XCTAssertTrue(text.contains("’"))
         } else {
             XCTFail("Expected paragraph block")
         }
